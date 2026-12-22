@@ -8,15 +8,15 @@
 
 ## A note from Zorewin
 
-I’m Zorewin, a senior web developer. I originally built RuneGrip for my wife and myself. We kept reaching for it every time we played, so I decided to share it.
+I’m Zorewin, a senior web developer. My wife and I wanted a lightweight replacement for Controller Forever, so I built RuneGrip for the two of us. After testing it together, we decided to share it.
 
-I like addons that do one thing well. When I’m deciding whether to add a feature, I ask whether it makes playing with a controller easier. If the answer is no, it belongs somewhere else.
+I build each of my addons to do one thing well. If a feature falls outside the addon’s purpose, I leave it out, even if it would be useful on its own.
 
 I know some people are wary of AI. I’ve found it a great tool. I used **6.3 Astra** with **very high reasoning** to help build RuneGrip. The decisions about how it should feel came from playing the game. One of my favourite examples came from my wife. She wanted to press Arcane Shot and send her pet in with the same button. Now she checks a box.
 
 ## Why RuneGrip
 
-I loved playing with [Controller Forever](https://www.curseforge.com/wow/addons/controllerforever). As it grew, it added features beyond the controller features I used. I wanted to keep Blizzard’s familiar windows and rebuild the action bars I used every few seconds.
+I loved playing with [Controller Forever](https://www.curseforge.com/wow/addons/controllerforever). Over time it took on more jobs than I needed. What I wanted was a controller layout that changed with my druid’s forms and let me keep using Blizzard’s familiar windows.
 
 I measured both installations on 22 December 2026. **RuneGrip 1.0.0** comes to **185 KB** and **4,353 lines of Lua**. My copy of **Controller Forever 4.0** came to **101.4 MB** and **286,671 lines of Lua**. Those are uncompressed folder sizes including artwork and fonts, and physical Lua lines including comments and blanks. They don’t measure memory use or frame rate. The projects cover different amounts of the game.
 
@@ -31,15 +31,24 @@ I measured both installations on 22 December 2026. **RuneGrip 1.0.0** comes to *
 - **Use a wheel without turning the camera.** Pick quest tools, consumables, emotes or Quick Chat with the right stick or D-pad. See what a consumable does in the centre. Press A to confirm or B to cancel. Quick Chat sends immediately on confirmation.
 - **Keep one button for health and one for mana.** The icons follow the strongest eligible potions in your bags. A ready Healthstone takes priority. Newly acquired items can take until combat ends to appear.
 - **Make room for everyday actions.** Bind jump, autorun, interact, bags, character, map, professions, trade and more. Teach RuneGrip up to four rear grip keys through Steam Input. There’s also a trackpad cursor option.
-- **Take a layout to your next character.** Save named profiles and share everyday bindings with new characters while keeping class spells separate. Preview a supported Controller Forever CF2 binds export and undo the import if needed.
+- **Take a layout to your next character.** Save named profiles and share everyday bindings with new characters while keeping class spells separate.
 - **Choose the extras.** Pet attack on selected offensive face buttons, selling grey junk and repairing with your own gold all start off. Pet attack triggers on the press, so your pet can engage even if your shot is on cooldown.
+
+## Switching from Controller Forever
+
+You can bring your bindings with you and carry on playing without rebuilding your bars.
+
+1. In Controller Forever, choose **Export Binds** and copy the whole code starting with `CF2!`. Keep a copy, then disable Controller Forever and its modules.
+2. On the same character, click the **RuneGrip minimap button** and open the **Import** tab in the RuneGrip window. You can also type `/rg import`.
+3. Paste your code and click **Preview**. Check the actions and any macro commands, then click **Apply bindings** to start playing with your layout.
+
+RuneGrip keeps a backup. Click **Restore previous** in the Import tab to switch back. If a binding is unsupported, the preview explains what needs attention and leaves your current layout alone.
 
 ## Getting started
 
-1. Enable Blizzard’s Gamepad UI in **WoW Forever**. If you’re switching from Controller Forever, export your binds first, then disable it and its modules. RuneGrip waits if both addons load.
+1. Enable Blizzard’s Gamepad UI in **WoW Forever**. RuneGrip waits if Controller Forever is also loaded.
 2. Click the **RuneGrip minimap button** for bindings. Right-click for Options or drag it around the rim. You can hide it with **Show minimap button** and bring it back with `/rg options`.
 3. Out of combat, choose a form, a layer and a button. Drop a spell on it or pick from the list. Right-click a HUD slot to edit it directly. Shift-drag to move the HUD.
-4. To import, open `/rg import` on the matching character, paste the complete `CF2!` code and preview the actions and macro text. Only apply exports you trust. Use `/rg undoimport` to restore the previous layout.
 
 **This release is for WoW Forever only.**
 
