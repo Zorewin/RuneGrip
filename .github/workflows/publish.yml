@@ -1,0 +1,52 @@
+name: Publish RuneGrip
+on:
+  release:
+    types: [published]
+  push:
+    branches: [main]
+    paths: [PUBLISH.txt]
+
+concurrency:
+  group: runegrip-${{ github.sha }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  github:
+    if: github.repository == 'Zorewin/RuneGrip' && (github.event_name == 'push' || !github.event.release.prerelease)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Fetch exact public source commit
+        run: |
+          git init -q
+          git fetch --depth 1 "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git checkout -q --detach "$GITHUB_SHA"
+      - name: Check published tag or create an explicitly requested release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/publish.py github
+
+  curseforge:
+    needs: github
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Fetch exact public source commit
+        run: |
+          git init -q
+          git fetch --depth 1 "https://github.com/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git checkout -q --detach "$GITHUB_SHA"
+      - name: Verify the GitHub release ZIP against the commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/publish.py download
+      - name: Send the verified ZIP to WoW Forever on CurseForge
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: python3 .github/publish.py upload
