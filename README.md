@@ -42,7 +42,7 @@ You can bring your bindings with you and carry on playing without rebuilding you
 2. On the same character, click the **RuneGrip minimap button** and open the **Import** tab in the RuneGrip window. You can also type `/rg import`.
 3. Paste your code and click **Preview**. Check the actions and any macro commands, then click **Apply bindings** to start playing with your layout.
 
-RuneGrip keeps a backup. Click **Restore previous** in the Import tab to switch back. If a binding is unsupported, the preview explains what needs attention and leaves your current layout alone.
+If RuneGrip cannot import a binding, **Preview** lists the button and the reason. You can still apply the compatible bindings. Existing assignments on skipped buttons stay in place. Check the **Import** tab afterwards for a summary, or click **Restore previous** to undo the import.
 
 ## Getting started
 
@@ -52,7 +52,7 @@ RuneGrip keeps a backup. Click **Restore previous** in the Import tab to switch 
 
 **This release is for WoW Forever only.**
 
-**Manual install.** Download **RuneGrip-1.0.0.zip** from Releases. Extract it into `_forever_/Interface/AddOns/`. Check that `RuneGrip/RuneGrip.toc` is directly inside AddOns, then restart the game. GitHub’s automatic source archives include repository files and use a different folder name.
+**Manual install.** Download **RuneGrip-1.0.1.zip** from Releases. Extract it into `_forever_/Interface/AddOns/`. Check that `RuneGrip/RuneGrip.toc` is directly inside AddOns, then restart the game. GitHub’s automatic source archives include repository files and use a different folder name.
 
 ## First five minutes
 

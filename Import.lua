@@ -138,15 +138,20 @@ local function allowedMacro(text)
  end
  return true
 end
-local function translate(a,k,l,path)
+-- Export labels are untrusted. Keep a single short line for each skipped entry.
+local function label(value)
+ if type(value)~="string" and type(value)~="number" then return "?" end
+ return (tostring(value):sub(1,72):gsub("[%c|]",""))
+end
+local function translate(a,k,l)
  if a.cleared or a.enabled==false then return R.action("game","empty") end
  local kind=a.kind or a.actionType
  if kind=="spell" or kind=="item" then
   local id=tonumber(a.spellID or a.itemID or a.id)
-  check(id and id>0 and id%1==0 and id<2147483648,"Invalid spell or item ID at "..path..".")
+  if not (id and id>0 and id%1==0 and id<2147483648) then return nil,"Invalid spell or item ID" end
   return R.action(kind,id)
  end
- if kind~="macro" then return end
+ if kind~="macro" then return nil,"Unsupported action" end
  local text=a.macroText or a.body
  if type(text)~="string" or #text>1024 or text:find("%z") then return end
  text=text:gsub("\r",""):match("^%s*(.-)%s*$")
@@ -172,24 +177,42 @@ function R.planImport(data)
  check(type(data.binds)=="table","This is a settings export. Choose Export Binds.")
  check(not data.class or data.class==R.class,"This code belongs to a different class. Switch to the matching character.")
  local p={sets={Base={}},counts={spell=0,item=0,macro=0,game=0},total=0,reserved=0,empty=0,
-  skipped={},forms={},changes={},rows={}}
+  skipped={},keep={},forms={},changes={},rows={}}
  local b=data.binds
- local function skip(path) p.skipped[#p.skipped+1]=path end
+ local function skip(path,entry,reason)
+  local name=type(entry)=="table" and (entry.macroName or entry.name)
+  if type(name)=="string" and name~="" then path=path.."    "..label(name) end
+  p.skipped[#p.skipped+1]=path.."    ("..reason..")"
+ end
+ local function entries(group,path)
+  if type(group)=="table" then return pairs(group) end
+  if group~=nil then
+   p.total=p.total+1
+   skip(path,nil,"Invalid binding group")
+  end
+  return pairs({})
+ end
  local function put(form,layer,key,entry)
-  if type(entry)~="table" or not next(entry) then return end
+  if type(entry)=="table" and not next(entry) then return end
   local f=formNames[form] or form
   local l=layerNames[layer] or layer
   local k=keys[key] or key
   p.total=p.total+1
-  local path=tostring(f).." / "..tostring(l).." / "..tostring(k)
+  local path=label(f).." / "..label(l).." / "..label(k)
   if (k=="Start" or k=="Select") and l=="Base" then p.reserved=p.reserved+1 return end
   if not supported[f] or not (layerNames[layer] or l=="LB" or l=="RB" or l=="Pair" or l=="Base" or l=="LT" or l=="RT" or l=="LT+RT")
-   or not (R.physical[k] or k=="L4" or k=="R4" or k=="L5" or k=="R5") or k=="LT" or k=="RT" or not R.allowed(l,k) then return skip(path) end
-  local a=translate(entry,k,l,path)
-  if not a then return skip(path) end
+   or not (R.physical[k] or k=="L4" or k=="R4" or k=="L5" or k=="R5") or k=="LT" or k=="RT" or not R.allowed(l,k) then
+   return skip(path,entry,"Unsupported slot")
+  end
+  local a,reason
+  if type(entry)=="table" then a,reason=translate(entry,k,l) else reason="Invalid binding" end
+  if not a then
+   p.keep[#p.keep+1]={f,l,k}
+   return skip(path,entry,reason or "Unsupported macro")
+  end
   p.sets[f]=p.sets[f] or {}
   p.sets[f][l]=p.sets[f][l] or {}
-  check(not p.sets[f][l][k],"Two exported actions resolve to "..path..". No changes made.")
+  if p.sets[f][l][k] then return skip(path,entry,"Duplicate slot, kept first binding") end
   p.sets[f][l][k]=a
   p.forms[f]=(p.forms[f] or 0)+1
   if a.id=="empty" then p.empty=p.empty+1 else p.counts[a.kind]=p.counts[a.kind]+1 end
@@ -200,10 +223,10 @@ function R.planImport(data)
  end
  local slots,method=nativeLayout()
  p.method=method
- for id,a in pairs(data.bars or {}) do
+ for id,a in entries(data.bars,"Action bars") do
   local address=slots[tonumber(id)]
   if address then put("Base",address[1],address[2],a)
-  elseif a then p.total=p.total+1 skip("Bar slot "..tostring(id)) end
+  elseif a then p.total=p.total+1 skip("Bar slot "..label(id),a,"Unsupported slot") end
  end
  -- CF saves an enabled spell record even for an unassigned face button.
  -- Keep that button idle on Base. In a form, inherit unless explicitly cleared.
@@ -216,20 +239,27 @@ function R.planImport(data)
   end
   put(form,"bare",k,a)
  end
- for k,a in pairs(b.slots or {}) do face("Base",k,a) end
- for f,group in pairs(b.formSlots or {}) do for k,a in pairs(group) do face(f,k,a) end end
- for f,group in pairs(b.formBinds or {}) do
-  for layer,row in pairs(group) do for k,a in pairs(row) do put(f,layer,k,a) end end
+ for k,a in entries(b.slots,"Face buttons") do face("Base",k,a) end
+ for f,group in entries(b.formSlots,"Form buttons") do
+  for k,a in entries(group,label(f)) do face(f,k,a) end
+ end
+ for f,group in entries(b.formBinds,"Form bindings") do
+  for layer,row in entries(group,label(f)) do
+   for k,a in entries(row,label(f).." / "..label(layer)) do put(f,layer,k,a) end
+  end
  end
  local function shoulders(form,buttons)
-  for k,bindings in pairs(buttons) do for l,a in pairs(bindings) do put(form,l,k,a) end end
+  for k,bindings in entries(buttons,label(form).." shoulders") do
+   for l,a in entries(bindings,label(form).." / "..label(k)) do put(form,l,k,a) end
+  end
  end
- shoulders("Base",b.shoulders or {})
- for f,group in pairs(b.formShoulders or {}) do shoulders(f,group) end
+ shoulders("Base",b.shoulders)
+ for f,group in entries(b.formShoulders,"Form shoulders") do shoulders(f,group) end
  for field,l in pairs({holdLb="LB",holdRb="RB",lbLayer="Pair",ltLb="ltlb",rtRb="rtrb",ltLt="ltlt",rtRt="rtrt"}) do
-  for index,entry in pairs(b[field] or {}) do put("Base",l,hold[tonumber(index)] or tostring(index),entry) end
+  for index,entry in entries(b[field],field) do put("Base",l,hold[tonumber(index)] or tostring(index),entry) end
  end
- check(#p.rows>0,"No compatible bindings in this export.")
+ check(#p.rows>0 or #p.skipped>0,"No compatible bindings in this export.")
+ table.sort(p.skipped)
  table.sort(p.rows)
  return p
 end
@@ -239,10 +269,26 @@ function R.preview(code)
  if type(result)~="string" or result:find("%.lua:%d+") then return nil,"Invalid bind data. Nothing changed." end
  return nil,result
 end
+function R.canApplyImport(plan)
+ return plan~=nil and #plan.rows>plan.empty
+end
 function R.applyImport(plan)
- if R.locked() or not plan or #plan.skipped>0 then return false,"Resolve unsupported slots first or leave combat." end
+ if R.locked() then return false,"Leave combat to import bindings." end
+ if not R.canApplyImport(plan) then return false,"No usable bindings. Nothing changed." end
  local old=R.db
  local nextDB={sets=R.copy(plan.sets),opts=R.copy(old.opts)}
+ -- Preserve only explicit assignments for skipped buttons. Never turn an
+ -- inherited spell into an override or overwrite a compatible duplicate.
+ for _,slot in ipairs(plan.keep) do
+  local f,l,k=slot[1],slot[2],slot[3]
+  local prior=old.sets[f] and old.sets[f][l] and old.sets[f][l][k]
+  if prior then
+   local sets=nextDB.sets
+   sets[f]=sets[f] or {}
+   sets[f][l]=sets[f][l] or {}
+   if not sets[f][l][k] then sets[f][l][k]=R.copy(prior) end
+  end
+ end
  R.db=nextDB R.char.live=nextDB
  local ok,msg=pcall(R.rebuild)
  if not ok then
@@ -251,6 +297,9 @@ function R.applyImport(plan)
   return false,"Import rolled back. "..tostring(msg)
  end
  R.char.preImport=old
+ if #plan.skipped>0 then
+  return true,string.format("Imported %d. Skipped %d. See the Import tab for details. Use Restore previous to undo.",#plan.rows,#plan.skipped)
+ end
  return true,"Bindings imported. Use Restore previous to undo."
 end
 function R.undoImport()

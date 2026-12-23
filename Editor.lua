@@ -609,12 +609,33 @@ local function region(parent,y,height)
  s:SetScrollChild(box)
  return box,s
 end
+local function importDetails(plan,applied)
+ local lines={}
+ if not applied then
+  lines={"Review these bindings and macro commands. Only apply a code you trust.",
+   "Plain Start and Select stay with Blizzard. Your existing rear keys and options are preserved.",
+   "Quick Chat sends with A. B cancels. Use Chat channel to cycle Say, Party, Raid and Guild.",""}
+ end
+ if #plan.skipped>0 then
+  lines[#lines+1]=applied and "Skipped bindings" or "Will skip these entries. Existing assignments on skipped buttons are kept."
+  for _,row in ipairs(plan.skipped) do lines[#lines+1]=row end
+  lines[#lines+1]=""
+ end
+ if #plan.rows>0 then
+  lines[#lines+1]=applied and "Imported bindings" or "Bindings to import"
+  for _,row in ipairs(plan.rows) do lines[#lines+1]=row end
+ end
+ frame.details:SetText(table.concat(lines,"\n"))
+ frame.details:SetCursorPosition(0)
+ frame.detailScroll:SetVerticalScroll(0)
+end
 local function review()
  frame.code:ClearFocus()
  local plan,err=R.preview(frame.code:GetText())
  frame.plan=plan
- frame.apply:SetEnabled(plan~=nil and #plan.skipped==0)
- frame.apply:SetAlpha(plan and #plan.skipped==0 and 1 or .43)
+ local ready=R.canApplyImport(plan)
+ frame.apply:SetEnabled(ready)
+ frame.apply:SetAlpha(ready and 1 or .43)
  if not plan then
   frame.result:SetText(err)
   frame.details:SetText("")
@@ -623,17 +644,8 @@ local function review()
  local c=plan.counts
  frame.result:SetText(string.format("%d entries     %d spells     %d macros     %d items     %d actions     %d blank     %d locked     %d skipped",
   plan.total,c.spell,c.macro,c.item,c.game,plan.empty,plan.reserved,#plan.skipped))
- local lines={"Review these bindings and macro commands. Only apply a code you trust.",
-  "Plain Start and Select stay with Blizzard. Your existing rear keys and options are preserved.",
-  "Quick Chat sends with A. B cancels. Use Chat channel to cycle Say, Party, Raid and Guild.",""}
- if #plan.skipped>0 then
-  table.insert(lines,"Unsupported slots. Import is blocked to avoid losing bindings.")
-  for _,row in ipairs(plan.skipped) do table.insert(lines,row:gsub("|","||").."") end
- end
- for _,row in ipairs(plan.rows) do lines[#lines+1]=row end
- frame.details:SetText(table.concat(lines,"\n"))
- frame.details:SetCursorPosition(0)
- frame.detailScroll:SetVerticalScroll(0)
+ if not ready then frame.result:SetText("No usable bindings in this export. Your layout is unchanged.") end
+ importDetails(plan,false)
 end
 local function drawImport(parent)
  label(parent,25,79,890,"GameFontNormalLarge","Import ControllerForever bindings")
@@ -655,10 +667,12 @@ local function drawImport(parent)
  frame.details:EnableKeyboard(false)
  label(parent,27,579,643,"GameFontHighlight","Applying replaces this character's bindings. RuneGrip keeps a backup of the previous layout.")
  frame.apply=button(parent,697,577,221,42,"Apply bindings",function()
-  if not frame.plan then return end
-  local ok,msg=R.applyImport(frame.plan)
+  local plan=frame.plan
+  if not plan then return end
+  local ok,msg=R.applyImport(plan)
   frame.result:SetText(msg)
   if ok then
+   importDetails(plan,true)
    frame.plan=nil frame.apply:SetEnabled(false) frame.apply:SetAlpha(.43)
    R.say(msg)
   end
