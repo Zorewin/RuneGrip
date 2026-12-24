@@ -7,7 +7,10 @@ local animalForms={bear=true,cat=true,prowl=true,travel=true,water=true,moonkin=
 function R.inheritedCaster(form,source,a)
  return R.class=="DRUID" and source=="Base" and animalForms[form] and a and a.kind=="spell" and casterOnly[a.id]
 end
-local heals={2061,2060,2050,2054,139,17,596,2006,527,528,47540,20473,19750,635,633,1022,4987,1152,7328,331,8004,1064,2008,774,8936,5185,18562,2782,8946,20484,1126}
+-- Known friendly casts share the regular secure spell + unit route.
+-- Include dispels even if the client's helpful-spell query is unavailable.
+local heals={2061,2060,2050,2054,139,17,596,2006,47540,20473,19750,635,633,1022,7328,331,8004,1064,2008,774,8936,5185,18562,20484,1126,
+ 2782,8946,2893,475,1152,4987,527,988,528,552,526,2870}
 local fields={10,2120,5740,16914,1510,1543,30283,32375,43265,62618,73920,6544,1725,116011,190356,152280,61882,88747,113724}
 function R.classify()
  if R.class=="DRUID" then
@@ -27,6 +30,7 @@ function R.classify()
   if n then ground[n]=true end
  end
  for _,id in ipairs(heals) do
+  helpful[id]=true
   local n=R.spell(id)
   if n then helpful[n]=true end
  end
@@ -35,7 +39,7 @@ function R.aim(a)
  if a.aim and a.aim~="Auto" then return a.aim end
  local n=R.spell(a.id)
  if ground[n] then return "Cursor" end
- if helpful[n] or R.safe(C_Spell and C_Spell.IsSpellHelpful,a.id) or R.safe(IsHelpfulSpell,n) then return "Ally" end
+ if helpful[a.id] or helpful[n] or R.safe(C_Spell and C_Spell.IsSpellHelpful,a.id) or R.safe(IsHelpfulSpell,n) then return "Ally" end
  return "Normal"
 end
 
@@ -181,7 +185,9 @@ function R.roster(h)
  end
  h:SetAttribute("members",#nodes)
  h:SetAttribute("index",kept or first)
- h:SetAttribute("picked",nodes[kept or first].token)
+ -- A missing selected unit is not an implicit request to target self.
+ if not kept and h:GetAttribute("cursor") then h:SetAttribute("picked",nil)
+ else h:SetAttribute("picked",nodes[kept or first].token) end
 end
 function R.arrow(key,layer)
  local options=R.db.opts

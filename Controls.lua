@@ -7,6 +7,8 @@ local shoulderStart={}
 function R.shownLayer()
  local h=R.hub
  local layer=R.layer()
+ -- In raid mode a hold can replace an arrow. Show it as soon as it owns the key.
+ if h:GetAttribute("cursor") then return layer end
  if (layer=="LB" or layer=="RB") and not h:GetAttribute("used"..layer) then
   local t=h:GetAttribute("since"..layer) or shoulderStart[layer]
   if t and GetTime()-t<R.holdDelay then return h:GetAttribute("tap"..layer) or "Base" end
@@ -330,7 +332,10 @@ if bumper or trigger then
  layer=(l and r and "Pair") or (l and "LB") or (r and "RB") or (lt and rt and "LT+RT") or (lt and "LT") or (rt and "RT") or "Base"
  h:SetAttribute("layer",layer)
  -- All modifier variants are already bound while a wheel is up.
- if not wheel then h:RunAttribute("change") end
+ if not wheel then
+  h:RunAttribute("change")
+  if h:GetAttribute("cursor") then h:CallMethod("RaidView",true) end
+ end
  if not tap then return end
  layer=tap
  self:SetAttribute("useOnKeyDown",false)
@@ -338,7 +343,9 @@ else
  if down==false then return end
  if h:GetAttribute("heldLB") then h:SetAttribute("usedLB",true) end
  if h:GetAttribute("heldRB") then h:SetAttribute("usedRB",true) end
- if buttons and layer=="Base" then
+ -- While selecting allies, trust only delivered modifier events. A raw
+ -- sample can still report a released trigger or a partial squeeze.
+ if buttons and layer=="Base" and not h:GetAttribute("cursor") then
   local lb=buttons[h:GetAttribute("lbIndex") or 0]
   local rb=buttons[h:GetAttribute("rbIndex") or 0]
   local lt=buttons[h:GetAttribute("ltIndex") or 0]
@@ -378,6 +385,7 @@ elseif dir and action~="Toggle" then
   if u and SecureCmdOptionParse("[@"..u..",exists] yes; no")=="yes" then
    h:SetAttribute("index",i)
    h:SetAttribute("picked",u)
+   h:CallMethod("RaidView",false)
    break
   end
  end
@@ -394,6 +402,7 @@ if sendPet then action=h:GetAttribute("petCast:"..path) or action end
 if action=="Toggle" then
  h:SetAttribute("cursor",not h:GetAttribute("cursor"))
  h:RunAttribute("change")
+ h:CallMethod("RaidView",true)
  return
 end
 if action=="Context" then
@@ -437,9 +446,13 @@ elseif kind=="M" and value~="" then
 elseif kind=="S" or kind=="H" then
  if kind=="H" and h:GetAttribute("cursor") then
   local who=h:GetAttribute("picked")
-  if not who or SecureCmdOptionParse("[@"..who..",exists,help] y; n")~="y" then return end
+  if not who or SecureCmdOptionParse("[@"..who..",exists,help] y; n")~="y" then
+   h:CallMethod("TraceCast",value.." skipped, no friendly selection")
+   return
+  end
   self:SetAttribute("unit",who)
- end
+  h:CallMethod("TraceCast",value.." to "..who)
+ else h:CallMethod("TraceCast",value.." using normal targeting") end
  self:SetAttribute("spell",tonumber(value) or value)
  self:SetAttribute("type","spell")
 elseif kind=="I" then
@@ -608,6 +621,11 @@ function R.createHub()
  local extra=CreateFrame("Frame","RuneGripDirect",UIParent,"SecureHandlerBaseTemplate")
  SecureHandlerSetFrameRef(h,"extra",extra)
  h:SetAttribute("holdDelay",R.holdDelay)
+ h.TraceCast=function(_,detail)
+  if not R.traceUntil then return end
+  if GetTime()<=R.traceUntil then R.say("Requested "..detail) end
+  R.traceUntil=nil
+ end
  h:SetAttribute("aim",aim)
  h:SetAttribute("change",change)
  h:SetAttribute("rebind",rebind)

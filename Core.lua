@@ -184,6 +184,8 @@ function R.set(form,layer,key,action)
  local f=R.db.sets
  f[form]=f[form] or {}
  f[form][layer]=f[form][layer] or {}
+ local old=f[form][layer][key]
+ if (old and old.kind=="macro") or (action and action.kind=="macro") then R.macrosDirty=true end
  f[form][layer][key]=R.copy(action)
  return true
 end

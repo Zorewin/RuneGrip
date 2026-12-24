@@ -9,6 +9,7 @@ local function library(group,book)
   if not a then return end
   local name,tex=R.describe(a)
   if a.kind=="game" then name=R.info[a.id].name end
+  if a.kind=="macro" then name=name.."   ("..R.macroScope(a.id).." "..a.id..")" end
   list[#list+1]={a=a,name=name,tex=tex}
  end
  if group=="Actions" then
@@ -20,9 +21,7 @@ local function library(group,book)
  elseif group=="Mounts" then
   return R.mountChoices()
  elseif group=="Macros" then
-  local shared,own=R.safe(GetNumMacros)
-  for i=1,shared or 0 do add(R.macro(i)) end
-  for i=1,own or 0 do add(R.macro((MAX_ACCOUNT_MACROS or 120)+i)) end
+  R.eachMacro(add)
  else
   for _,v in pairs(book or R.spellChoices()) do add(R.action("spell",v.id)) end
   table.sort(list,function(a,b) return a.name<b.name end)
@@ -161,7 +160,49 @@ local function pick(a)
  if R.set(e.form,e.layer,e.key,a) then R.rebuild()
  else R.say("That slot is reserved. Choose another key or trigger.") end
 end
+-- Review the source slot, so an inherited copy does not create per-form overrides.
+function R.reviewLinks()
+ if R.locked() then return end
+ if R.macrosDirty then R.rebuild() end
+ local _,offer=next(R.linkOffers)
+ if not offer then return R.say("No pending macro links. You can also select a slot and choose Macros.") end
+ R.open(offer.key)
+ R.edit.form,R.edit.layer=offer.form,offer.layer
+ R.edit.review=true
+ setGroup("Macros")
+ for i,v in ipairs(R.edit.list) do
+  if v.a.id==offer.macro.id then R.edit.row=i break end
+ end
+ R.refreshEditor()
+end
+local function reviewChoice(link)
+ local e=R.edit
+ if not e then return end
+ local a=R.lookup(e.form,e.layer,e.key)
+ local offer=R.linkOffers[a]
+ if not offer or offer.form~=e.form then return end
+ if R.locked() or moving then return true end
+ local m=offer.macro
+ local current=R.macro(m.id)
+ if link and (R.macrosDirty or not current or current.name~=m.name or current.body~=m.body) then
+  R.macrosDirty=true R.rebuild()
+  R.say("Macros changed. Review the current text before linking.")
+  return true
+ end
+ if link then pick(current)
+ else
+  local copy=R.copy(a)
+  copy.keepCopy=true
+  pick(copy)
+ end
+ if e.review then
+  if next(R.linkOffers) then R.reviewLinks()
+  else e.review=nil R.say("Macro review complete.") end
+ end
+ return true
+end
 local function changeAim()
+ if reviewChoice(false) then return end
  local e=R.edit
  local a=R.copy(R.lookup(e.form,e.layer,e.key))
  if a and a.kind=="spell" then
@@ -170,6 +211,7 @@ local function changeAim()
  end
 end
 local function toggleShared()
+ if reviewChoice(true) then return end
  local e=R.edit
  local a=R.copy(R.lookup(e.form,e.layer,e.key))
  if a and a.kind=="item" and e.form=="Base" then a.shared=not a.shared pick(a) end
@@ -291,7 +333,8 @@ local function navigate(_,key)
   if key=="PAD2" or key=="PADBACK" then R.showPage("Bindings") end
   return
  end
- if key=="PAD2" or key=="PADBACK" then R.close()
+ if key=="PADRSTICK" then reviewChoice(true)
+ elseif key=="PAD2" or key=="PADBACK" then R.close()
  elseif key=="PAD1" then if e.list[e.row] then pick(e.list[e.row].a) end
  elseif key=="PAD3" then pick(nil)
  elseif key=="PAD4" then setGroup(R.cycle(pages,e.group,1))
@@ -400,7 +443,11 @@ local function drawBindings(parent)
    tip(self,self.key.."    "..name)
    if a and a.kind=="spell" then R.spellHint(a.id,true) end
    if owner and owner~=e.form then GameTooltip:AddLine("Inherited from "..R.formName[owner]) end
-   if a and a.kind=="macro" then GameTooltip:AddLine(a.body or "",.9,.8,.58,true) end
+   if a and a.kind=="macro" then
+    local _,_,body,id=R.macroInfo(a)
+    GameTooltip:AddLine(id and ("Linked to WoW  "..R.macroScope(id)) or body and "Standalone copy" or "Needs relinking")
+    if body then GameTooltip:AddLine(body:gsub("|","||"),.9,.8,.58,true) end
+   end
    GameTooltip:Show()
   end)
   b:SetScript("OnLeave",leave)
@@ -410,6 +457,21 @@ local function drawBindings(parent)
  button(deck,13,370,119,33,"Clear override",function() pick(nil) end)
  frame.aim=button(deck,136,370,132,33,"",changeAim)
  frame.share=button(deck,272,370,218,33,"",toggleShared)
+ frame.share:SetScript("OnEnter",function(self)
+  local e=R.edit
+  if not e then return end
+  local a=R.lookup(e.form,e.layer,e.key)
+  local offer=R.linkOffers[a]
+  if not offer or e.form~=offer.form then return end
+  local m=offer.macro
+  tip(self,"Link this slot to "..R.macroScope(m.id).." macro "..m.id.."?")
+  GameTooltip:AddLine("Imported copy")
+  GameTooltip:AddLine(a.body:gsub("|","||"),.9,.8,.58,true)
+  GameTooltip:AddLine("WoW macro (follows future edits)")
+  GameTooltip:AddLine(m.body:gsub("|","||"),.7,1,.75,true)
+  GameTooltip:Show()
+ end)
+ frame.share:SetScript("OnLeave",leave)
  local shelf=plate(parent,530,168,392,420)
  frame.groups={}
  local step=math.floor(375/#pages)
@@ -439,7 +501,13 @@ local function drawBindings(parent)
    elseif R.petCommands[v.a.id] then
     GameTooltip:SetText(v.name)
     GameTooltip:AddLine("Keeps this command when you change pets or rearrange the pet bar.",.9,.8,.6,true)
-   else GameTooltip:SetText(v.name) if v.a.body then GameTooltip:AddLine(v.a.body,.9,.8,.6,true) end end
+   else
+    GameTooltip:SetText(v.name)
+    if v.a.kind=="macro" then
+     local _,_,body=R.macroInfo(v.a)
+     if body then GameTooltip:AddLine(body:gsub("|","||"),.9,.8,.6,true) end
+    end
+   end
    GameTooltip:Show()
   end)
   b:SetScript("OnLeave",leave)
@@ -621,7 +689,7 @@ end
 local function importDetails(plan,applied)
  local lines={}
  if not applied then
-  lines={"Review these bindings and macro commands. Only apply a code you trust.",
+  lines={"Review all commands. Exact, unique name and text matches link to WoW. Use /rg links for changed copies.",
    "Plain Start and Select stay with Blizzard. Your existing rear keys and options are preserved.",
    "Quick Chat sends with A. B cancels. Use Chat channel to cycle Say, Party, Raid and Guild.",""}
  end
@@ -794,11 +862,20 @@ function R.refreshEditor(bookChanged,group)
   not allowed and "Select LT, RT or LT + RT to customize this key." or
   e.group=="Pet" and "Slots follow your pet bar. For fixed Attack and Follow, choose Actions." or
   (from and from~=e.form and ("Inherited from "..R.formName[from]) or "Choose a new action from the list on the right."))
+ local offer=a and from==e.form and R.linkOffers[a]
+ if a and a.kind=="macro" and not moving then
+  local _,_,body,id=R.macroInfo(a)
+  local status=id and ("Linked to WoW  "..R.macroScope(id).." "..id) or
+   (body and "Standalone copy" or "Needs relinking  -  choose a macro on the right")
+  if from~=e.form then status=status.."   /   "..(R.formName[from] or from) end
+  frame.hint:SetText(offer and "Text differs. Hover over Link to compare. R3 links this slot." or status)
+ end
  local aim=a and a.kind=="spell"
- frame.aim.title:SetText(aim and ("Aim   "..(a.aim or "Auto")) or "Spell aim")
- frame.aim:SetEnabled(aim or false) frame.aim:SetAlpha(aim and 1 or .46)
- frame.share.title:SetText(a and a.shared and "Item in default" or "Character item")
- local share=a and a.kind=="item" and e.form=="Base"
+ frame.aim.title:SetText(offer and "Keep copy" or aim and ("Aim   "..(a.aim or "Auto")) or "Spell aim")
+ local enabled=not not (aim or offer)
+ frame.aim:SetEnabled(enabled) frame.aim:SetAlpha(enabled and 1 or .46)
+ frame.share.title:SetText(offer and "Link WoW macro" or a and a.shared and "Item in default" or "Character item")
+ local share=offer and true or a and a.kind=="item" and e.form=="Base"
  frame.share:SetEnabled(share or false) frame.share:SetAlpha(share and 1 or .46)
  for i,b in ipairs(frame.grips) do b.title:SetText("Back "..i.."    "..b.key.."    "..(o.grips[b.key] or "Learn")) end
  local ms=R.pointerTimeout()

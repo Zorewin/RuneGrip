@@ -44,6 +44,14 @@ You can bring your bindings with you and carry on playing without rebuilding you
 
 If RuneGrip cannot import a binding, **Preview** lists the button and the reason. You can still apply the compatible bindings. Existing assignments on skipped buttons stay in place. Check the **Import** tab afterwards for a summary, or click **Restore previous** to undo the import.
 
+## Keeping macros up to date
+
+Bind a macro from the **Macros** tab or drag it from WoW. Edit its message in WoW and every linked button follows the change. The editor shows whether the button uses an account macro, a character macro or a standalone copy.
+
+RuneGrip checks existing layouts and new Controller Forever imports. It links a copy automatically when a single WoW macro matches its name and text. If the name matches but the text differs, type `/rg links` out of combat. Hover over **Link WoW macro** to compare the messages. Click it or press **R3** to follow the WoW version, or choose **Keep copy** to keep the imported text. Closing the window leaves unreviewed copies active.
+
+For duplicate names or a button marked **Needs relinking**, select the slot and choose the correct entry from **Macros**. The list identifies account and character macros separately.
+
 ## Getting started
 
 1. Enable Blizzard’s Gamepad UI in **WoW Forever**. RuneGrip waits if Controller Forever is also loaded.
@@ -52,7 +60,7 @@ If RuneGrip cannot import a binding, **Preview** lists the button and the reason
 
 **This release is for WoW Forever only.**
 
-**Manual install.** Download **RuneGrip-1.0.2.zip** from Releases. Extract it into `_forever_/Interface/AddOns/`. Check that `RuneGrip/RuneGrip.toc` is directly inside AddOns, then restart the game. GitHub’s automatic source archives include repository files and use a different folder name.
+**Manual install.** Download **RuneGrip-1.0.3.zip** from Releases. Extract it into `_forever_/Interface/AddOns/`. Check that `RuneGrip/RuneGrip.toc` is directly inside AddOns, then restart the game. GitHub’s automatic source archives include repository files and use a different folder name.
 
 ## First five minutes
 
@@ -69,6 +77,8 @@ In the editor, left and right select a slot. Up and down select an entry. A assi
 
 **Rear grips.** In Steam Input, assign a different unused keyboard key to each rear button. In Options, click Back 1 through Back 4 and press the matching grip. The four keys map to L4, R4, L5 and R5.
 
+**Raid cursor.** With the cursor active, a visible arrow moves the green outline. To cast a spell on that button, choose a layer where the arrow is absent. For example, with arrows set to **Alone**, you can put Remove Curse on **RT + Left**. With **All** selected, use a button outside the arrow cluster. Direct heals and cleanses set to **Aim Auto** or **Aim Ally** use the selected ally. If a selected party slot disappears, choose an ally again.
+
 **Ping.** To put Blizzard’s ping system on the right stick, choose **Bindings → Alone → R3 → Actions → Ping**. Tap to ping or hold for the wheel. If you use the starter layout, move Raid cursor to another button or layer first. Assigning Ping to LB or RB keeps the hold layer and gives you a tap ping.
 
 **Pet commands.** Choose **Pet attack**, **Pet follow** or **Pet passive** under **Actions** to keep a command on the same button across pet changes. You can assign these before summoning your pet. The importer also recognises these commands on their own in Controller Forever exports.
@@ -84,6 +94,8 @@ In the editor, left and right select a slot. Up and down select an entry. A assi
 | `/rg save NAME` / `/rg load NAME` / `/rg list` | Manage this character’s profiles |
 | `/rg default` / `/rg apply` | Save a shared layout / apply it to this character |
 | `/rg off` / `/rg on` | Release the controls and show native bars / resume |
+| `/rg links` | Review imported copies that differ from WoW macros |
+| `/rg trace` | Show the target requested for the next direct spell within 60 seconds |
 | `/rg status` | Check controller and binding status |
 | `/rg rank Arcane Shot` | Check the next reported cast against the spellbook |
 

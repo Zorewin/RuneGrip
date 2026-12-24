@@ -241,6 +241,8 @@ local function paint(b,a,layer,key,arrow,inherited)
   end
  elseif kind=="spell" or kind=="mount" then
   castName=title
+ elseif kind=="macro" and not body then
+  can=false
  elseif kind=="macro" then
   local auto
   spell,castName,auto=R.hudMacro(body,macroIndex or a.name,a.imported)
@@ -687,6 +689,7 @@ function R.makeDisplay()
  f:SetSize(542,347) f:SetFrameStrata("MEDIUM")
  R.hud=f R.orbs={}
  R.hub.Pulse=pulse
+ R.hub.RaidView=R.raidView
  R.move()
  for k,xy in pairs(R.positions) do
   local b=R.orb(f,k,55)
@@ -929,18 +932,29 @@ function R.draw()
  R.hud:SetShown(show)
  R.hideNative(show)
  if not show then R.lastUnit=nil R.highlight:Hide() R.stopWheel() return end
+ R.raidView(h,true)
+ R.drawWheel()
+end
+
+-- Also called synchronously from the secure navigation handler. Only
+-- paint our own frames here. Never touch native bars or change bindings.
+local function drawBars(h)
  local f,l=R.current(),R.shownLayer()
  for k,b in pairs(R.orbs) do
   local page=(k=="LB" or k=="RB") and (l=="LB" or l=="RB" or l=="Pair") and "Base" or l
   local a,source=R.lookup(f,page,k)
-  local arrow=h:GetAttribute("cursor") and R.arrow(k,page)
-  if a and a.kind=="game" and a.id=="raid" then arrow=nil end
+  local arrow=h:GetAttribute("cursor") and not h:GetAttribute("blocked"..k)
+   and h:GetAttribute("arrow"..page..k)
+  if h:GetAttribute(f..":"..page..":"..k)=="Toggle" then arrow=nil end
   paint(b,a,page,k,arrow or nil,R.inheritedCaster(f,source,a))
   local hold=h:GetAttribute("held"..k)
   if hold then b.rim:SetColorTexture(1,.95,.45,1)
   elseif source and source~=f then b.rim:SetColorTexture(.55,.48,.36,1)
   else b.rim:SetColorTexture(.68,.49,.25,1) end
  end
+end
+function R.raidView(h,bars)
+ if bars then drawBars(h) end
  local unit=h:GetAttribute("cursor") and h:GetAttribute("picked")
  -- Compact frames can appear late or be recycled without a new selection.
  local p=unit and R.frameFor(unit)
@@ -954,6 +968,6 @@ function R.draw()
    R.highlight:Show()
   end
  end
- R.notice:SetText(unit and ("+  "..(R.safe(UnitName,unit) or unit)) or "")
- R.drawWheel()
+ R.notice:SetText(unit and ("+  "..(R.safe(UnitName,unit) or unit)) or
+  (h:GetAttribute("cursor") and "Select an ally" or ""))
 end

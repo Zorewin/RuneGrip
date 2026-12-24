@@ -55,11 +55,13 @@ function R.rebuild()
   return
  end
  R.pending=nil
+ local updateMacros=R.macrosDirty
+ R.syncMacros()
  R.configure()
  R.bind(false)
  R.move()
  R.rosterDirty=true
- R.refreshEditor(bookChanged,"Items")
+ R.refreshEditor(bookChanged,updateMacros and R.edit and R.edit.group=="Macros" and "Macros" or "Items")
  R.draw()
  watchInput()
 end
@@ -166,8 +168,13 @@ local function slash(s)
  cmd=cmd:lower()
  if cmd=="status" then return status() end
  if cmd=="rank" then return checkRank(args) end
+ if cmd=="trace" then
+  R.traceUntil=GetTime()+60
+  return R.say("Press a bound spell within 60 seconds to print the requested target once.")
+ end
  if R.locked() then return R.say("Change settings out of combat.") end
- if cmd=="import" then R.open() R.showPage("Import")
+ if cmd=="links" then R.reviewLinks()
+ elseif cmd=="import" then R.open() R.showPage("Import")
  elseif cmd=="options" then R.open() R.showPage("Options")
  elseif cmd=="undoimport" then if R.undoImport() then R.say("Switched import backups.") end
  elseif cmd=="" or cmd=="menu" then
@@ -186,7 +193,7 @@ local function slash(s)
   R.profile(cmd,args)
  elseif cmd=="grip" and R.grips[tonumber(args)] then R.open() R.showPage("Options") R.learn(R.grips[tonumber(args)])
  elseif cmd=="refresh" then R.bookDirty=true R.rebuild()
- else R.say("/rg   •   options, import, undoimport, on, off, status, rank [SPELL], save NAME, load NAME, list, default, apply, move X Y, scale NUMBER, grip 1–4, refresh") end
+ else R.say("/rg   •   options, import, undoimport, links, on, off, status, trace, rank [SPELL], save NAME, load NAME, list, default, apply, move X Y, scale NUMBER, grip 1–4, refresh") end
 end
 local function start()
  if ready or conflict then return end
@@ -285,6 +292,9 @@ bus:SetScript("OnEvent",function(_,event,arg,ok)
   defer(.30,true)
  elseif event=="GET_ITEM_INFO_RECEIVED" or event=="ITEM_DATA_LOAD_RESULT" then
   if ok~=false and R.bag and R.bag[arg] then defer(.25,not R.waiting[arg]) end
+ elseif event=="UPDATE_MACROS" then
+  R.macrosDirty=true
+  defer(.05)
  elseif event=="GROUP_ROSTER_UPDATE" then
   R.rosterDirty=true defer(.25)
  elseif event=="UPDATE_BINDINGS" then

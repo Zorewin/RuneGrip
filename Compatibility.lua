@@ -1,20 +1,21 @@
 local _,R=...
--- User macros stay attached to their real macro when possible. Imported text
--- has already passed the restricted command list and is stored separately.
+-- A linked button always executes the real WoW macro. Only standalone
+-- bindings may supply literal macro text, even when a live link disappears.
 function R.macro(id)
  if not id then return end
  local name,icon,body=R.safe(GetMacroInfo,id)
  if name and body and body~="" then return {kind="macro",id=id,name=name,icon=icon,body=body} end
 end
+function R.macroScope(id)
+ return id>(MAX_ACCOUNT_MACROS or 120) and "Character" or "Account"
+end
 function R.macroInfo(a)
- if not a.imported then
-  local index=a.id
-  local name,icon,body=R.safe(GetMacroInfo,index)
-  if name~=a.name then
-   index=R.safe(GetMacroIndexByName,a.name)
-   if index and index>0 then name,icon,body=R.safe(GetMacroInfo,index) end
+ if a.id and not a.imported then
+  if not a.missing then
+   local name,icon,body=R.safe(GetMacroInfo,a.id)
+   if name==a.name and body and body~="" then return name,icon,body,a.id end
   end
-  if name==a.name and body and body~="" then return name,icon,body,index end
+  return a.name or "Macro",134400
  end
  local icon=a.icon
  if a.body and (not icon or icon==134400) then
@@ -22,6 +23,73 @@ function R.macroInfo(a)
   if spell then icon=select(2,R.spell(spell)) end
  end
  return a.name or "Macro",icon or 134400,a.body
+end
+function R.eachMacro(add)
+ local shared,own=R.safe(GetNumMacros)
+ if not shared or not own then return false end
+ for i=1,shared do add(R.macro(i)) end
+ for i=1,own do add(R.macro((MAX_ACCOUNT_MACROS or 120)+i)) end
+ return true
+end
+local function equalText(a,b)
+ -- The WoW editor can append a trailing newline. Preserve all commands
+ -- and internal whitespace, including leading spaces in chat text.
+ return a and b and a:gsub("\r\n","\n"):gsub("\n+$","")==b:gsub("\r\n","\n"):gsub("\n+$","")
+end
+local synced
+R.linkOffers={}
+function R.syncMacros()
+ if synced==R.db and not R.macrosDirty then return end
+ local notify=synced~=R.db or not next(R.linkOffers)
+ synced=R.db
+ R.macrosDirty=nil
+ R.linkOffers={}
+ if not GetNumMacros then return end
+ local byName={}
+ local available=R.eachMacro(function(m)
+  if m then
+   local list=byName[m.name] or {}
+   list[#list+1]=m
+   byName[m.name]=list
+  end
+ end)
+ -- An unreadable collection is not evidence that the macro was deleted.
+ if not available then R.macrosDirty=true return end
+ for form,layers in pairs(R.db.sets) do
+  for layer,row in pairs(layers) do
+   for key,a in pairs(row) do
+    if a.kind=="macro" then
+     local list=byName[a.name]
+     if a.imported and not a.keepCopy and list and #list==1 then
+      local m=list[1]
+      if equalText(a.body,m.body) then
+       row[key]=R.copy(m)
+      else
+       R.linkOffers[a]={form=form,layer=layer,key=key,macro=m}
+      end
+     elseif a.id and not a.imported and not a.missing then
+      -- WoW renumbers slots when macros move. Never cross between the
+      -- account and character lists or guess which duplicate was edited.
+      local match,count=nil,0
+      for _,m in ipairs(list or {}) do
+       if R.macroScope(m.id)==R.macroScope(a.id) then
+        count=count+1
+        if count==1 or m.id==a.id then match=m end
+       end
+      end
+      if count==1 or (match and match.id==a.id and equalText(a.body,match.body)) then
+       a.id,a.icon,a.body=match.id,match.icon,match.body
+      else
+       a.missing=true
+      end
+     end
+    end
+   end
+  end
+ end
+ if notify and next(R.linkOffers) then
+  R.say("Imported macros differ from WoW. Use /rg links to review them. Copies stay active until linked.")
+ end
 end
 
 -- Duration objects stay inside Blizzard's countdown renderer. We never

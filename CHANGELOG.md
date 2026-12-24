@@ -1,3 +1,21 @@
+# RuneGrip 1.0.3
+
+**RuneGrip 1.0.3 for WoW Forever improves raid cursor navigation and keeps linked macros up to date.** Your existing layouts carry over.
+
+### Raid cursor
+
+- Fixed a case where pressing a visible arrow could fire a spell from another layer. The D-pad and face buttons now follow confirmed modifier presses while the raid cursor is active.
+- The green outline moves as soon as you select a party member. If the selected slot disappears from the roster, RuneGrip asks you to choose again instead of selecting yourself.
+- Cure Poison and Remove Curse keep their original direct targeting. RuneGrip now recognises more dispels by spell ID, including Abolish Poison, Abolish Disease and Remove Lesser Curse, even when WoW's helpful-spell check misses them.
+- Use `/rg trace` to see which target RuneGrip requests for your next direct spell within 60 seconds.
+
+### Macros
+
+- Edit a linked macro in WoW and the changes follow every linked button. The editor tooltips show the current text.
+- Existing and newly imported Controller Forever macros link automatically when one WoW macro matches both the name and the text.
+- **Same name, different text?** Type `/rg links` out of combat. Hover over **Link WoW macro** to compare both versions. Click it or press **R3** to follow the WoW version, or choose **Keep copy** to keep the imported text.
+- If a linked macro disappears or RuneGrip can no longer identify it, the button stops running and shows **Needs relinking**. Select the slot and choose the correct entry under **Macros**.
+
 # RuneGrip 1.0.2
 
 **You can now bind Blizzard’s Ping and control your pet without writing macros.**
