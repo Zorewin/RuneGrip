@@ -156,6 +156,9 @@ local function translate(a,k,l)
  if type(text)~="string" or #text>1024 or text:find("%z") then return end
  text=text:gsub("\r",""):match("^%s*(.-)%s*$")
  if text=="" then return end
+ -- Translate only the complete standalone command from a trusted list.
+ local order=text:match("^/(%a+)$")
+ if order and R.petCommands[order:lower()] then return R.action("game",order:lower()) end
  local cmd=direct[text]
  local button=text:match("^/click%s+([%w_]+)")
  if button then

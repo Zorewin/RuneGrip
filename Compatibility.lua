@@ -49,12 +49,14 @@ local function recharge(spell)
  end
  if s and d and d>0 then return s,d,r or 1,true end
 end
-function R.cooldownTimes(spell,item,slot)
+function R.cooldownTimes(spell,item,slot,petSlot)
  local start,duration,enabled,rate,gcd,active,getDuration
  if spell then
   getDuration=C_Spell and C_Spell.GetSpellCooldownDuration
   start,duration,enabled,rate=R.safe(C_Spell and C_Spell.GetSpellCooldown,spell)
   if start==nil then start,duration,enabled,rate=R.safe(GetSpellCooldown,spell) end
+ elseif petSlot then
+  start,duration,enabled=R.safe(GetPetActionCooldown,petSlot)
  elseif item then
   start,duration,enabled=R.itemCD(item)
  elseif slot and slot>0 then

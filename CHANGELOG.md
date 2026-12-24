@@ -1,3 +1,14 @@
+# RuneGrip 1.0.2
+
+**You can now bind Blizzard’s Ping and control your pet without writing macros.**
+
+- **Ping on R3.** Open `/rg` out of combat, select **Bindings → Alone → R3**, then choose **Actions → Ping**. Tap to ping or hold for the ping wheel. LB and RB support tap pings and keep their hold layers.
+- **Pet commands.** Choose **Pet attack**, **Pet follow** or **Pet passive** under **Actions**. Each command stays on its button when you change pets or rearrange the pet bar.
+- **Pet bar.** The new **Pet** tab lets hunters and warlocks bind any of the ten pet bar slots. The icon, tooltip and cooldown follow the ability in that position when you switch pets or demons.
+- **Controller Forever imports.** RuneGrip now recognises standalone `/petattack`, `/petfollow` and `/petpassive` commands in CF2 exports.
+
+Your existing bindings stay in place. If you use the starter layout and want Ping on R3, move **Raid cursor** to a spare button or layer first.
+
 # RuneGrip 1.0.1
 
 **Controller Forever imports now work even when some bindings are unsupported.**

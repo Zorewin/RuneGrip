@@ -52,7 +52,7 @@ If RuneGrip cannot import a binding, **Preview** lists the button and the reason
 
 **This release is for WoW Forever only.**
 
-**Manual install.** Download **RuneGrip-1.0.1.zip** from Releases. Extract it into `_forever_/Interface/AddOns/`. Check that `RuneGrip/RuneGrip.toc` is directly inside AddOns, then restart the game. GitHub’s automatic source archives include repository files and use a different folder name.
+**Manual install.** Download **RuneGrip-1.0.2.zip** from Releases. Extract it into `_forever_/Interface/AddOns/`. Check that `RuneGrip/RuneGrip.toc` is directly inside AddOns, then restart the game. GitHub’s automatic source archives include repository files and use a different folder name.
 
 ## First five minutes
 
@@ -69,7 +69,13 @@ In the editor, left and right select a slot. Up and down select an entry. A assi
 
 **Rear grips.** In Steam Input, assign a different unused keyboard key to each rear button. In Options, click Back 1 through Back 4 and press the matching grip. The four keys map to L4, R4, L5 and R5.
 
-**Pet attack.** In Options, tick individual buttons or All. On a controller, press R3 to choose, toggle face buttons or use LT for all, then press R3 again. Named profiles remember your choices. Shared defaults leave this setting off for new characters.
+**Ping.** To put Blizzard’s ping system on the right stick, choose **Bindings → Alone → R3 → Actions → Ping**. Tap to ping or hold for the wheel. If you use the starter layout, move Raid cursor to another button or layer first. Assigning Ping to LB or RB keeps the hold layer and gives you a tap ping.
+
+**Pet commands.** Choose **Pet attack**, **Pet follow** or **Pet passive** under **Actions** to keep a command on the same button across pet changes. You can assign these before summoning your pet. The importer also recognises these commands on their own in Controller Forever exports.
+
+**Pet bar.** In the **Pet** tab, choose any of the ten numbered positions. The button follows that position when you rearrange the pet bar or summon another pet. For example, if slot 4 changes from Bite to Firebolt, the button changes with it. Pet orders and slots stay with the character when saving a shared default.
+
+**Send your pet with an offensive spell.** In Options, tick individual buttons or All. On a controller, press R3 to choose, toggle face buttons or use LT for all, then press R3 again. Named profiles remember your choices. Shared defaults leave this setting off for new characters.
 
 | Command | What it does |
 | --- | --- |

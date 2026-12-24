@@ -1,7 +1,7 @@
 ## Interface: 16001, 16002, 16003, 16100, 16101, 16200
 ## Title: |cffffd481RuneGrip|r - Lightweight Controller Action Bars
 ## Notes: Controller bindings, forms, raid cursor and item wheels for WoW Forever. /rg
-## Version: 1.0.1
+## Version: 1.0.2
 ## Author: Zorewin
 ## IconTexture: Interface\AddOns\RuneGrip\RuneGrip
 ## SavedVariables: RuneGripDB

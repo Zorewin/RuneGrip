@@ -1,5 +1,5 @@
 local _,R=...
-local pages={"Actions","Spells","Items","Macros","Mounts"}
+local pages={"Actions","Spells","Items","Macros","Mounts","Pet"}
 local choices={"Base","LT","RT","LT+RT","LB","RB","All"}
 local keys=R.keys
 local layerLabel={Base="Alone",LT="LT",RT="RT",["LT+RT"]="LT + RT",LB="Hold LB",RB="Hold RB",Pair="LB + RB"}
@@ -13,6 +13,8 @@ local function library(group,book)
  end
  if group=="Actions" then
   for _,v in ipairs(R.game) do add(R.action("game",v[1])) end
+ elseif group=="Pet" then
+  for i=1,R.petSlots do add(R.action("pet",i)) end
  elseif group=="Items" then
   for _,v in ipairs(R.usableItems()) do add(R.action("item",v.id)) end
  elseif group=="Mounts" then
@@ -430,6 +432,13 @@ local function drawBindings(parent)
    if v.a.kind=="spell" then R.spellHint(v.a.id)
    elseif v.a.kind=="mount" then GameTooltip:SetSpellByID(v.a.id)
    elseif v.a.kind=="item" then GameTooltip:SetItemByID(v.a.id)
+   elseif v.a.kind=="pet" then R.petHint(v.a)
+   elseif v.a.id=="ping" then
+    GameTooltip:SetText("Ping")
+    GameTooltip:AddLine("Tap to ping or hold for Blizzard's ping wheel. LB and RB only ping on tap.",.9,.8,.6,true)
+   elseif R.petCommands[v.a.id] then
+    GameTooltip:SetText(v.name)
+    GameTooltip:AddLine("Keeps this command when you change pets or rearrange the pet bar.",.9,.8,.6,true)
    else GameTooltip:SetText(v.name) if v.a.body then GameTooltip:AddLine(v.a.body,.9,.8,.6,true) end end
    GameTooltip:Show()
   end)
@@ -783,6 +792,7 @@ function R.refreshEditor(bookChanged,group)
  frame.current:SetText(e.key.."    "..(allowed and n or "Locked on this layer"))
  frame.hint:SetText(moving and "Choose a slot to move or swap. Right-click a slot to cancel." or
   not allowed and "Select LT, RT or LT + RT to customize this key." or
+  e.group=="Pet" and "Slots follow your pet bar. For fixed Attack and Follow, choose Actions." or
   (from and from~=e.form and ("Inherited from "..R.formName[from]) or "Choose a new action from the list on the right."))
  local aim=a and a.kind=="spell"
  frame.aim.title:SetText(aim and ("Aim   "..(a.aim or "Auto")) or "Spell aim")

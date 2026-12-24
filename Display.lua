@@ -137,8 +137,8 @@ local function timeLabel(b,remaining)
   b.shade:Show() b.timer:Show()
  end
 end
-local function cooldown(b,spell,item,slot)
- local start,duration,rate,numbered,object=R.cooldownTimes(spell,item,slot)
+local function cooldown(b,spell,item,slot,petSlot)
+ local start,duration,rate,numbered,object=R.cooldownTimes(spell,item,slot,petSlot)
  if not object and not b.nativeTimer and start==b.start and duration==b.duration and rate==b.rate and numbered==b.numbered then return end
  local cd=b.cd
  local numbers=object and numbered or false
@@ -222,7 +222,7 @@ function R.setIcon(region,tex,crop)
  region:SetTexCoord(crop,1-crop,crop,1-crop)
 end
 local function paint(b,a,layer,key,arrow,inherited)
- local title,tex,body,macroIndex,spell=R.describe(a)
+ local title,tex,body,macroIndex,spell,petFar,petSlot=R.describe(a)
  local can,mana,qty,slot,castName
  local kind=a and a.kind
  local id=a and a.id
@@ -233,6 +233,12 @@ local function paint(b,a,layer,key,arrow,inherited)
  elseif item then
   qty=R.count(item)
   can=qty>0
+ elseif kind=="pet" or (kind=="game" and R.petCommands[id]) then
+  can=R.safe(UnitExists,"pet") and not R.safe(UnitIsDeadOrGhost,"pet") or false
+  if kind=="pet" then
+   local usable=R.safe(GetPetActionSlotUsable,id)
+   if not petSlot or usable==false or usable==0 then can=false end
+  end
  elseif kind=="spell" or kind=="mount" then
   castName=title
  elseif kind=="macro" then
@@ -259,7 +265,7 @@ local function paint(b,a,layer,key,arrow,inherited)
  if tex then
   if b.texture~=tex then R.setIcon(b.icon,tex,.055) b.texture=tex end
   b.icon:Show()
-  local far=R.outOfRange(a,spell,item,slot)
+  local far=petFar or R.outOfRange(a,spell,item,slot)
   b.icon:SetDesaturated((inherited or (can==false and not mana)) and not far)
   if far then b.icon:SetVertexColor(1,.17,.14)
   elseif mana then b.icon:SetVertexColor(.42,.54,1)
@@ -268,7 +274,7 @@ local function paint(b,a,layer,key,arrow,inherited)
   else b.icon:SetVertexColor(1,1,1) end
  else b.icon:Hide() end
  b.count:SetText(qty and (qty>1 or item) and qty or "")
- cooldown(b,spell,tex and item,tex and slot)
+ cooldown(b,spell,tex and item,tex and slot,tex and petSlot)
 end
 -- Keep Blizzard's own rank when the tooltip already shows it.
 local function hasRank(line,rank)
@@ -290,11 +296,16 @@ function R.spellHint(id,compact)
  end
  GameTooltip:AddLine("Rank "..row.rank,unpack(gold))
 end
+function R.petHint(a)
+ if not R.safe(GameTooltip.SetPetAction,GameTooltip,a.id) then GameTooltip:SetText(R.describe(a) or "Pet") end
+ GameTooltip:AddLine("Follows pet bar slot "..a.id.." when you switch pets.",.9,.8,.6,true)
+end
 local function hint(b)
  if not R.hub or R.locked() then return end
  local a,owner=R.lookup(R.current(),R.shownLayer(),b.key)
  GameTooltip:SetOwner(b,"ANCHOR_RIGHT")
  if a and a.kind=="spell" then R.spellHint(a.id)
+ elseif a and a.kind=="pet" then R.petHint(a)
  elseif a and a.kind=="mount" then GameTooltip:SetSpellByID(a.id)
  elseif a and a.kind=="item" then GameTooltip:SetItemByID(a.id)
  else GameTooltip:SetText(R.describe(a) or b.key) end

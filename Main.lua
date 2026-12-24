@@ -204,7 +204,7 @@ local function start()
 end
 local rankPending
 local events={"ADDON_ACTION_FORBIDDEN","PLAYER_LOGIN","PLAYER_LOGOUT","PLAYER_LEAVING_WORLD","PLAYER_ENTERING_WORLD","ZONE_CHANGED_NEW_AREA","PLAYER_REGEN_DISABLED","PLAYER_REGEN_ENABLED",
- "MERCHANT_SHOW","MERCHANT_CLOSED","NEW_MOUNT_ADDED",
+ "MERCHANT_SHOW","MERCHANT_CLOSED","NEW_MOUNT_ADDED","UNIT_PET","PET_BAR_UPDATE","PET_BAR_UPDATE_COOLDOWN","PET_BAR_UPDATE_USABLE",
  "UPDATE_SHAPESHIFT_FORMS","UPDATE_SHAPESHIFT_FORM","UPDATE_STEALTH","GROUP_ROSTER_UPDATE","SPELLS_CHANGED","LEARNED_SPELL_IN_SKILL_LINE",
  "PLAYER_LEVEL_UP","BAG_UPDATE","BAG_UPDATE_DELAYED","BAG_UPDATE_COOLDOWN","GET_ITEM_INFO_RECEIVED","ITEM_DATA_LOAD_RESULT","UPDATE_BINDINGS",
  "GAME_PAD_CONFIGS_CHANGED","GAME_PAD_CONNECTED","GAME_PAD_DISCONNECTED","ACTIONBAR_PAGE_CHANGED","ACTIONBAR_SLOT_CHANGED",
@@ -227,6 +227,10 @@ bus:SetScript("OnEvent",function(_,event,arg,ok)
  end
  if event=="ADDON_ACTION_FORBIDDEN" then
   if arg==addon then rememberBlock(ok) end
+ elseif event=="UNIT_PET" or event=="PET_BAR_UPDATE" or event=="PET_BAR_UPDATE_COOLDOWN" or event=="PET_BAR_UPDATE_USABLE" then
+  if event=="UNIT_PET" and arg~="player" then return end
+  R.dirty=true
+  if R.edit and not R.locked() and (event=="UNIT_PET" or event=="PET_BAR_UPDATE") then R.refreshEditor(false,"Pet") end
  elseif event=="NEW_MOUNT_ADDED" then
   if R.edit and R.edit.group=="Mounts" and not R.locked() then R.refreshEditor(false,"Mounts") end
  elseif event=="MERCHANT_SHOW" then R.openMerchant()

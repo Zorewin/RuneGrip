@@ -15,6 +15,10 @@ R.game = {
  {"run","Autorun","Ability_Rogue_Sprint"},
  {"interact","Interact / loot","INV_Misc_Bag_10"},
  {"back","Back / stop cast","Spell_Shadow_SacrificialShield"},
+ {"ping","Ping","Ability_Hunter_SniperShot"},
+ {"petattack","Pet attack","Ability_Hunter_BeastCall"},
+ {"petfollow","Pet follow","Ability_Tracking"},
+ {"petpassive","Pet passive","Ability_Seal"},
  {"character","Character","INV_Chest_Chain_05"},
  {"map","World map","INV_Misc_Map_01"},
  {"bags","Bags","INV_Misc_Bag_08"},
@@ -110,6 +114,23 @@ function R.mountChoices()
  end)
  return list
 end
+-- Keep named orders independent of the pet bar. Numbered slots follow
+-- whatever is on the current bar, including a new demon summoned in combat.
+R.petCommands={petattack="PET_ACTION_ATTACK",petfollow="PET_ACTION_FOLLOW",petpassive="PET_MODE_PASSIVE"}
+R.petSlots=NUM_PET_ACTION_SLOTS or 10
+function R.isPetSlot(id)
+ return type(id)=="number" and id>=1 and id<=R.petSlots and id%1==0
+end
+local function petInfo(slot)
+ local name,tex,token,_,_,_,spell,checks,inRange=GetPetActionInfo(slot)
+ if token then name,tex=_G[name] or name,_G[tex] or tex end
+ local far=false
+ if not (issecretvalue and (issecretvalue(checks) or issecretvalue(inRange))) then
+  far=(checks==true or checks==1) and (inRange==false or inRange==0)
+ end
+ if token or (issecretvalue and issecretvalue(spell)) then spell=nil end
+ return name,tex,far,spell
+end
 function R.describe(a)
  if not a then return "Unassigned" end
  if a.kind=="spell" then
@@ -119,8 +140,14 @@ function R.describe(a)
  if a.kind=="mount" then return a.name,a.icon,nil,nil,a.id end
  if a.kind=="item" then return R.item(a.id) end
  if a.kind=="macro" then return R.macroInfo(a) end
+ if a.kind=="pet" then
+  local name,tex,far=R.safe(petInfo,a.id)
+  return "Pet "..a.id.."    "..(name or "Empty"),tex or R.info.petattack.icon,nil,nil,nil,far,name and a.id
+ end
  local data=R.info[a.id]
  if not data then return "Unknown" end
+ local pet=R.petCommands[a.id]
+ if pet then return data.name,_G[pet.."_TEXTURE"] or data.icon end
  local id=R.nextItem and R.nextItem(a.id)
  if id then return R.item(id) end
  return data.name,a.id=="jump" and R.jumpAtlas or data.icon
@@ -177,7 +204,7 @@ function R.shared()
  for layer,slots in pairs(R.db.sets.Base or {}) do
   p.sets.Base[layer]={}
   for k,a in pairs(slots) do
-   if R.allowed(layer,k) and (a.kind=="game" or a.shared) then
+   if R.allowed(layer,k) and ((a.kind=="game" and not R.petCommands[a.id]) or a.shared) then
     p.sets.Base[layer][k]=R.copy(a)
    end
   end
@@ -241,7 +268,17 @@ end
 function R.current() return R.hub and R.hub:GetAttribute("state-form") or "Base" end
 function R.capture()
  local kind,a,b,c=GetCursorInfo()
- if kind=="mount" then
+ if kind=="petaction" then
+  -- Pet cursors carry a spell ID, not a bar position. Never guess a
+  -- command from the small numbers shared by the different control tokens.
+  if type(a)=="number" and a>4 and GetPetActionInfo then
+   for slot=1,R.petSlots do
+    local _,_,_,spell=R.safe(petInfo,slot)
+    if spell==a then return R.action("pet",slot) end
+   end
+  end
+  return nil,"Choose a command under Actions or a slot under Pet."
+ elseif kind=="mount" then
   local mount=mountAction(tonumber(a),playerFaction())
   if not mount then return nil,"Choose a collected mount in RuneGrip's Mounts tab." end
   return mount

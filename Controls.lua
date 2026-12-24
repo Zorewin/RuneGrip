@@ -96,6 +96,9 @@ function R.encode(a,withPet)
   if index then return "K"..index end
   return body and "M"..body or "-"
  end
+ if a.kind=="pet" then return R.isPetSlot(id) and "p"..id or "-" end
+ if R.petCommands[id] then return "p/"..id end
+ if id=="ping" then return "Ping" end
  if id=="fish" then return "M"..R.fishingMacro() end
  if id=="mini" then
   -- Prepare the normal Map binding as fallback. Never toggle Blizzard
@@ -190,7 +193,7 @@ for i=1,self:GetAttribute("dynamicN") do
  local arrow=active and self:GetAttribute("arrow"..layer..k) and act~="Toggle"
  local special=(k=="Start" or k=="Select")
  if pad and not self:GetAttribute("blocked"..k) and act and not arrow then
-  local binding=act=="Run" and "TOGGLEAUTORUN" or act=="OpenChat" and "OPENCHAT"
+  local binding=act=="Run" and "TOGGLEAUTORUN" or act=="OpenChat" and "OPENCHAT" or act=="Ping" and "TOGGLEPINGSYSTEM"
   if binding or special then
    for p=1,self:GetAttribute("mods"..k) do
     local key=self:GetAttribute("prefix"..p)..pad
@@ -411,6 +414,16 @@ if kind=="W" then
  h:SetAttribute("wheel",value)
  h:RunAttribute("change")
  h:CallMethod("WheelMode",true)
+elseif kind=="p" then
+ if SecureCmdOptionParse("[@pet,exists,nodead] y; n")~="y" then return end
+ local slot=tonumber(value)
+ if slot then
+  self:SetAttribute("action",slot)
+  self:SetAttribute("type","pet")
+ else
+  self:SetAttribute("macrotext",value)
+  self:SetAttribute("type","macro")
+ end
 elseif kind=="K" then
  self:SetAttribute("macro",tonumber(value))
  self:SetAttribute("type","macro")
@@ -781,7 +794,9 @@ function R.configure()
     local code,extra=R.encode(act,withPet)
     code=code or R.nativeKeys[layer..key]
     if withPet then h:SetAttribute("petCast:"..form..":"..layer..":"..key,extra) end
-    if code=="Run" or code=="OpenChat" then direct=true end
+    -- Bumpers own the hold layers, so only a completed tap can ping here.
+    if code=="Ping" and (key=="LB" or key=="RB") then code="M/ping" end
+    if code=="Run" or code=="OpenChat" or code=="Ping" then direct=true end
     h:SetAttribute(form..":"..layer..":"..key,code)
     h:SetAttribute("arrow"..layer..key,R.arrow(key,layer) or nil)
    end
