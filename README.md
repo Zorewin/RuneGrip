@@ -22,9 +22,10 @@ I measured both installations on 22 December 2026. **RuneGrip 1.0.0** comes to *
 
 ## What you can do
 
+- **Keep separate bars for dual spec.** Activate Secondary in Talents to start with a copy of your current bindings. Change only the buttons you need. Switching back to Primary restores its layout, including forms, stances and modifier layers. The editor and `/rg status` show which spec is active. Both specs share HUD settings, controller options and named profiles.
 - **Change the whole layout when you shapeshift.** Put a heal on A in Caster Form. Bear inherits it until you put Maul there. Clear Maul to get the heal back. Prowl inherits Cat before Caster. Rogue Stealth and Warrior stances get their own layouts too.
 - **Bind the buttons you actually use.** Reassign A, B, X, Y, the D-pad and both stick clicks. Use LT, RT, both triggers, either held bumper or both bumpers together. Bind Start and Select with triggers while keeping their normal Blizzard shortcuts.
-- **Tap to target, hold for more buttons.** LB cycles friendly targets. RB interacts or loots when the game offers it, including eligible corpses in combat, and otherwise cycles enemies. Hold LB + RB and move the right stick vertically to zoom.
+- **Tap to target, hold for more buttons.** LB cycles friendly targets. Enable **LB clears enemy first** in `/rg options` to clear an enemy on the first tap and select a friendly on the next. This starts off and applies only to **Next friendly** on LB alone. RB interacts or loots when the game offers it, including eligible corpses in combat, and otherwise cycles enemies. Hold LB + RB and move the right stick vertically to zoom.
 - **Heal while keeping an enemy targeted.** Move a green outline through party or raid frames, including your own row. Choose the D-pad or face buttons and pick which layers navigate. Helpful spells go to the selected ally.
 - **Drag, drop and swap.** Move spells, macros, usable items and collected mounts between slots. Direct spell bindings follow your highest learned rank. Ground spells can cast at the cursor. Set Aim to Cursor for one the automatic list misses.
 - **Keep the HUD readable.** Move and scale the two button clusters, adjust the editor separately and see press flashes, cooldown numbers, range colours and resource warnings.
@@ -42,7 +43,7 @@ You can bring your bindings with you and carry on playing without rebuilding you
 2. On the same character, click the **RuneGrip minimap button** and open the **Import** tab in the RuneGrip window. You can also type `/rg import`.
 3. Paste your code and click **Preview**. Check the actions and any macro commands, then click **Apply bindings** to start playing with your layout.
 
-If RuneGrip cannot import a binding, **Preview** lists the button and the reason. You can still apply the compatible bindings. Existing assignments on skipped buttons stay in place. Check the **Import** tab afterwards for a summary, or click **Restore previous** to undo the import.
+If RuneGrip cannot import a binding, **Preview** lists the button and the reason. You can still apply the compatible bindings. Existing assignments on skipped buttons stay in place. Check the **Import** tab afterwards for a summary, or click **Restore previous** to undo the import. Each spec has its own import backup. If you switch specs before applying, preview the code again on the spec you want to change.
 
 ## Keeping macros up to date
 
@@ -60,7 +61,7 @@ For duplicate names or a button marked **Needs relinking**, select the slot and 
 
 **This release is for WoW Forever only.**
 
-**Manual install.** Download **RuneGrip-1.0.3.zip** from Releases. Extract it into `_forever_/Interface/AddOns/`. Check that `RuneGrip/RuneGrip.toc` is directly inside AddOns, then restart the game. GitHub’s automatic source archives include repository files and use a different folder name.
+**Manual install.** Download **RuneGrip-1.0.8.zip** from Releases. Extract it into `_forever_/Interface/AddOns/`. Check that `RuneGrip/RuneGrip.toc` is directly inside AddOns, then restart the game. GitHub’s automatic source archives include repository files and use a different folder name.
 
 ## First five minutes
 
@@ -77,7 +78,9 @@ In the editor, left and right select a slot. Up and down select an entry. A assi
 
 **Rear grips.** In Steam Input, assign a different unused keyboard key to each rear button. In Options, click Back 1 through Back 4 and press the matching grip. The four keys map to L4, R4, L5 and R5.
 
-**Raid cursor.** With the cursor active, a visible arrow moves the green outline. To cast a spell on that button, choose a layer where the arrow is absent. For example, with arrows set to **Alone**, you can put Remove Curse on **RT + Left**. With **All** selected, use a button outside the arrow cluster. Direct heals and cleanses set to **Aim Auto** or **Aim Ally** use the selected ally. If a selected party slot disappears, choose an ally again.
+**Raid cursor.** With the cursor active, a visible arrow moves the green outline. To cast a spell on that button, choose a layer where the arrow is absent. For example, with arrows set to **Alone**, you can put Remove Curse on **RT + Left**. With **All** selected, use a button outside the arrow cluster. Direct heals and cleanses set to **Aim Auto** or **Aim Ally** use the selected ally. With **Penance** set to **Aim Auto**, turn the raid cursor off when you want to attack an enemy. If a selected party slot disappears, choose an ally again.
+
+**Combat during chat or auto-loot.** If combat starts while you're typing in Blizzard chat, RuneGrip restores your combat buttons. You can finish the message on your keyboard. The same handoff applies when full bags interrupt auto-loot and only the loot window has controller focus. Wait until combat ends to select the remaining loot.
 
 **Ping.** To put Blizzard’s ping system on the right stick, choose **Bindings → Alone → R3 → Actions → Ping**. Tap to ping or hold for the wheel. If you use the starter layout, move Raid cursor to another button or layer first. Assigning Ping to LB or RB keeps the hold layer and gives you a tap ping.
 
@@ -96,7 +99,7 @@ In the editor, left and right select a slot. Up and down select an entry. A assi
 | `/rg off` / `/rg on` | Release the controls and show native bars / resume |
 | `/rg links` | Review imported copies that differ from WoW macros |
 | `/rg trace` | Show the target requested for the next direct spell within 60 seconds |
-| `/rg status` | Check controller and binding status |
+| `/rg status` | Check the active spec, bindings and which window has controller focus |
 | `/rg rank Arcane Shot` | Check the next reported cast against the spellbook |
 
 ## Feedback

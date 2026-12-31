@@ -10,7 +10,9 @@ end
 -- Known friendly casts share the regular secure spell + unit route.
 -- Include dispels even if the client's helpful-spell query is unavailable.
 local heals={2061,2060,2050,2054,139,17,596,2006,47540,20473,19750,635,633,1022,7328,331,8004,1064,2008,774,8936,5185,18562,20484,1126,
- 2782,8946,2893,475,1152,4987,527,988,528,552,526,2870}
+ 2782,8946,2893,475,1152,4987,527,988,528,552,526,2870,
+ -- Forever Penance heals or deals damage. Only an active raid cursor forces an ally.
+ 402174,1240720,1240721,1316995}
 local fields={10,2120,5740,16914,1510,1543,30283,32375,43265,62618,73920,6544,1725,116011,190356,152280,61882,88747,113724}
 function R.classify()
  if R.class=="DRUID" then

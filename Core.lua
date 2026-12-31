@@ -170,9 +170,43 @@ function R.initDB()
  local c=RuneGripCharDB
  c.live=c.live or R.copy(RuneGripDB.default) or fresh()
  c.profiles=c.profiles or {}
+ -- The single layout from older versions belongs to Primary.
+ c.layoutSpec=c.layoutSpec==2 and 2 or 1
  R.db,R.char,R.account=c.live,c,RuneGripDB
  c.live.opts.editorScale=c.live.opts.editorScale or .9
  R.class=select(2,UnitClass("player"))
+end
+function R.activeSpec()
+ -- The talent window can be previewing a different group.
+ local id=R.safe(C_SpecializationInfo and C_SpecializationInfo.GetActiveSpecGroup or GetActiveSpecGroup or GetActiveTalentGroup)
+ if id==1 or id==2 then return id end
+end
+function R.specLabel()
+ if R.char.layoutSpec==2 then return DUAL_SPEC_SECONDARY or "Secondary" end
+ if R.dual then return DUAL_SPEC_PRIMARY or "Primary" end
+end
+function R.syncSpec()
+ local c,id=R.char,R.activeSpec()
+ -- Blank slots in either spec must not pick up spells from the native bars.
+ R.dual=id==2 or c.layoutSpec==2 or c.otherSets~=nil or (R.safe(GetNumSpecGroups) or 1)>1
+ -- A missing API result during login must not reset a saved Secondary.
+ if not id or id==c.layoutSpec then return false end
+ -- Only park the inactive bars. Options and the list of profiles stay shared.
+ local sets=c.otherSets or R.copy(c.live.sets)
+ c.otherSets=c.live.sets
+ c.live={sets=sets,opts=c.live.opts}
+ c.preImport,c.otherPreImport=c.otherPreImport,c.preImport
+ c.layoutSpec=id
+ R.db=c.live
+ R.bookDirty,R.macrosDirty,R.rescan=true,true,true
+ return true
+end
+-- The active group can change before the event which refreshes the editor.
+-- Keep the displayed layout immutable during that handoff.
+function R.layoutReady(expected)
+ local id=R.activeSpec()
+ return (not expected or expected==R.char.layoutSpec)
+  and (id==R.char.layoutSpec or (not id and not R.dual))
 end
 function R.allowed(layer,key)
  if key=="Start" or key=="Select" then return layer=="LT" or layer=="RT" or layer=="LT+RT" end
@@ -180,7 +214,7 @@ function R.allowed(layer,key)
  return true
 end
 function R.set(form,layer,key,action)
- if R.locked() or not R.allowed(layer,key) then return false end
+ if R.locked() or not R.allowed(layer,key) or not R.layoutReady() then return false end
  local f=R.db.sets
  f[form]=f[form] or {}
  f[form][layer]=f[form][layer] or {}
@@ -216,6 +250,7 @@ end
 function R.profile(cmd,name)
  if R.locked() then return R.say("Finish combat before changing profiles.") end
  name=name and name:match("^%s*(.-)%s*$") or ""
+ if cmd~="list" and not R.layoutReady() then return R.say("Wait for the active spec to finish switching.") end
  local saved=R.char.profiles
  if cmd=="default" then
   R.account.default=R.shared()

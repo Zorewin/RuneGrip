@@ -254,7 +254,7 @@ local function paint(b,a,layer,key,arrow,inherited)
  elseif kind=="game" and (id=="health" or id=="mana" or id=="quest" or id=="food") then
   can=R.wheels[id] and #R.wheels[id]>0 or false
  elseif kind=="game" and id=="empty" then tex=nil
- elseif not a then
+ elseif not a and not R.dual then
   local native=R.slot(layer,key)
   slot=R.slotID(native)
   if slot and slot>0 then

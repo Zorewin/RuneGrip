@@ -268,7 +268,7 @@ function R.planImport(data)
 end
 function R.preview(code)
  local ok,result=pcall(function() return R.planImport(decode(code)) end)
- if ok then return result end
+ if ok then result.layoutSpec=R.char.layoutSpec return result end
  if type(result)~="string" or result:find("%.lua:%d+") then return nil,"Invalid bind data. Nothing changed." end
  return nil,result
 end
@@ -278,7 +278,9 @@ end
 function R.applyImport(plan)
  if R.locked() then return false,"Leave combat to import bindings." end
  if not R.canApplyImport(plan) then return false,"No usable bindings. Nothing changed." end
- local old=R.db
+ if not R.layoutReady(plan.layoutSpec) then return false,"Spec changed. Wait for the switch and preview again." end
+ local c=R.char
+ local old,backup=c.live,c.preImport
  local nextDB={sets=R.copy(plan.sets),opts=R.copy(old.opts)}
  -- Preserve only explicit assignments for skipped buttons. Never turn an
  -- inherited spell into an override or overwrite a compatible duplicate.
@@ -292,23 +294,29 @@ function R.applyImport(plan)
    if not sets[f][l][k] then sets[f][l][k]=R.copy(prior) end
   end
  end
- R.db=nextDB R.char.live=nextDB
+ -- Publish both halves of the swap together so that any subsequent
+ -- spec refresh parks the backup alongside its own bindings.
+ c.live,c.preImport,R.db=nextDB,old,nextDB
  local ok,msg=pcall(R.rebuild)
  if not ok then
-  R.db=old R.char.live=old
+  c.live,c.preImport,R.db=old,backup,old
   pcall(R.rebuild)
   return false,"Import rolled back. "..tostring(msg)
  end
- R.char.preImport=old
  if #plan.skipped>0 then
   return true,string.format("Imported %d. Skipped %d. See the Import tab for details. Use Restore previous to undo.",#plan.rows,#plan.skipped)
  end
  return true,"Bindings imported. Use Restore previous to undo."
 end
 function R.undoImport()
- if R.locked() or not R.char.preImport then return false end
- R.char.live,R.char.preImport=R.char.preImport,R.char.live
- R.db=R.char.live
+ if R.locked() then return false,"Leave combat to restore bindings." end
+ if not R.layoutReady() then return false,"Wait for the active spec to finish switching." end
+ local c=R.char
+ if not c.preImport then return false,"No previous import backup for this spec." end
+ -- Only the bindings change. HUD and controller options stay with the character.
+ c.live.opts,c.preImport.opts=c.preImport.opts,c.live.opts
+ c.live,c.preImport=c.preImport,c.live
+ R.db=c.live
  R.rebuild()
  return true
 end

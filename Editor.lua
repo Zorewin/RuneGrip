@@ -256,6 +256,11 @@ local function togglePointer()
  R.db.opts.keepPointer=R.db.opts.keepPointer==false
  R.rebuild()
 end
+local function toggleClearEnemyLB()
+ if R.locked() then return end
+ R.db.opts.clearEnemyLB=not R.db.opts.clearEnemyLB or nil
+ R.rebuild()
+end
 local function toggleMinimap()
  if R.locked() then return end
  local o=R.db.opts
@@ -306,6 +311,7 @@ local function navigate(_,key)
    for _,k in ipairs(petKeys) do if key==R.physical[k] then return togglePet(k) end end
    return
   end
+  if key=="PADLTRIGGER" then return toggleClearEnemyLB() end
   if key=="PADRTRIGGER" then return toggleMinimap() end
   if key=="PADLSHOULDER" then return toggleVendor("autoSellJunk") end
   if key=="PADRSHOULDER" then return toggleVendor("autoRepair") end
@@ -380,6 +386,29 @@ local function setSlot(self,button)
  end
  R.refreshEditor()
 end
+-- A spec can add or remove a form while the editor exists. Reuse its tabs.
+local function refreshForms()
+ if frame.formList==R.formList then return end
+ frame.formList=R.formList
+ local wide=math.floor(903/math.max(1,#R.formList))
+ for f,b in pairs(frame.forms) do if not R.formName[f] then b:Hide() end end
+ for i,f in ipairs(R.formList) do
+  local b=frame.forms[f]
+  if not b then
+   b=button(frame.panels.Bindings,0,106,wide-2,55,"",function(self)
+    R.edit.form=self.form R.refreshEditor()
+   end)
+   b.form=f frame.forms[f]=b
+   b.title:ClearAllPoints() b.title:SetPoint("LEFT",46,0) b.title:SetJustifyH("LEFT")
+   b.image=R.orb(b,"",37)
+   b.image:SetPoint("LEFT",6,0) b.image:EnableMouse(false)
+  end
+  b:ClearAllPoints() b:SetPoint("TOPLEFT",20+(i-1)*wide,-106) b:SetWidth(wide-2)
+  b.title:SetWidth(wide-53) b.title:SetText(R.formName[f])
+  b.image.icon:SetTexture(R.formIcons[f] or 134400) b.image.icon:Show()
+  b:Show()
+ end
+end
 local function drawBindings(parent)
  frame.layers={}
  for i,l in ipairs(R.layers) do
@@ -389,19 +418,6 @@ local function drawBindings(parent)
   b.layer=l frame.layers[l]=b
  end
  frame.forms={}
- local wide=math.floor(903/math.max(1,#R.formList))
- for i,f in ipairs(R.formList) do
-  local b=button(parent,20+(i-1)*wide,106,wide-2,55,"",function(self)
-   R.edit.form=self.form R.refreshEditor()
-  end)
-  b.form=f frame.forms[f]=b
-  b.title:ClearAllPoints() b.title:SetPoint("LEFT",46,0) b.title:SetWidth(wide-53)
-  b.title:SetJustifyH("LEFT")
-  local image=R.orb(b,"",37)
-  image:SetPoint("LEFT",6,0) image:EnableMouse(false)
-  image.icon:SetTexture(R.formIcons[f] or 134400) image.icon:Show()
-  b.title:SetText(R.formName[f])
- end
  local deck=plate(parent,20,168,504,420)
  frame.diamond=CreateFrame("Frame",nil,deck)
  frame.diamond:SetSize(520,324) frame.diamond:SetScale(.92) frame.diamond:SetPoint("TOP",0,-2)
@@ -616,6 +632,16 @@ local function drawPets(parent)
  for i,k in ipairs(petKeys) do box(k,396+(i-1)*77) end
  frame.petEdit=button(row,710,14,175,33,"",editPets)
 end
+local function footerCheck(parent,x,key,caption,toggle,help)
+ local box=CreateFrame("CheckButton",nil,parent,"UICheckButtonTemplate")
+ frame[key]=box
+ box:SetSize(30,30) box:SetPoint("TOPLEFT",x,-598)
+ box:SetHitRectInsets(0,-201,0,0)
+ label(box,33,8,198,"GameFontHighlight",caption)
+ box:SetScript("OnClick",toggle)
+ box:SetScript("OnEnter",function(self) tip(self,help) end)
+ box:SetScript("OnLeave",leave)
+end
 local function drawOptions(parent)
  frame.sliders={}
  slider(parent,20,70,"Action bar size","scale",40,175,100)
@@ -657,15 +683,11 @@ local function drawOptions(parent)
  vendorCheck(vendors,65,"autoRepair","Auto-repair gear","RB","Pay for repairs with your own gold at repair vendors.")
  drawPets(parent)
  frame.controls=label(parent,24,632,894,"GameFontNormalSmall")
- local box=CreateFrame("CheckButton",nil,parent,"UICheckButtonTemplate")
- frame.showMinimap=box
- box:SetSize(30,30) box:SetPoint("TOPLEFT",22,-598)
- box:SetHitRectInsets(0,-201,0,0)
- label(box,33,8,198,"GameFontHighlight","Show minimap button   RT")
- box:SetScript("OnClick",toggleMinimap)
- box:SetScript("OnEnter",function(self) tip(self,"Use /rg options to restore the minimap button.") end)
- box:SetScript("OnLeave",leave)
- label(parent,268,606,650,"GameFontNormalSmall","Shift-drag a HUD button to move.       Profiles     /rg save NAME      /rg load NAME      /rg list")
+ footerCheck(parent,22,"showMinimap","Show minimap button   RT",toggleMinimap,
+  "Use /rg options to restore the minimap button.")
+ footerCheck(parent,262,"clearEnemyLB","LB clears enemy first   LT",toggleClearEnemyLB,
+  "Applies to Next friendly on LB alone.\nTap to clear an enemy, then tap again to select a friendly.\nWith no enemy targeted, LB cycles friendlies as usual.")
+ label(parent,507,606,410,"GameFontNormalSmall","Shift-drag to move HUD.    /rg save NAME    /rg load NAME    /rg list")
 end
 local function region(parent,y,height)
  local shell=plate(parent,23,y,895,height)
@@ -735,14 +757,14 @@ local function drawImport(parent)
  button(parent,24,242,166,35,"Preview",review)
  button(parent,196,242,100,35,"Clear",function() frame.code:SetText("") frame.code:SetFocus() end)
  button(parent,707,242,208,35,"Restore previous",function()
-  if R.undoImport() then frame.result:SetText("Previous layout restored. Press again to switch back.")
-  else frame.result:SetText("No previous import backup for this character.") end
+  local ok,msg=R.undoImport()
+  frame.result:SetText(ok and "Previous layout restored. Press again to switch back." or msg)
  end)
  frame.result=label(parent,27,292,890,"GameFontNormal")
  frame.details,frame.detailScroll=region(parent,319,239)
  frame.details:EnableMouse(false)
  frame.details:EnableKeyboard(false)
- label(parent,27,579,643,"GameFontHighlight","Applying replaces this character's bindings. RuneGrip keeps a backup of the previous layout.")
+ label(parent,27,579,643,"GameFontHighlight","Applying replaces the active spec's bindings. RuneGrip backs up its previous layout.")
  frame.apply=button(parent,697,577,221,42,"Apply bindings",function()
   local plan=frame.plan
   if not plan then return end
@@ -804,6 +826,8 @@ function R.makeEditor()
  local crest=R.orb(head,"",51) crest:SetPoint("LEFT",2,0)
  crest.icon:SetTexture("Interface\\Icons\\INV_Gauntlets_04") crest.icon:Show() crest:EnableMouse(false)
  label(head,61,14,192,"GameFontNormalLarge","RuneGrip")
+ frame.spec=label(head,726,16,139,"GameFontNormal","")
+ frame.spec:SetJustifyH("CENTER")
  frame.panels={} frame.nav={}
  for i,name in ipairs({"Bindings","Options","Import"}) do
   local nav=button(head,258+(i-1)*154,7,150,35,name,function(self) R.showPage(self.page) end)
@@ -822,6 +846,18 @@ end
 function R.refreshEditor(bookChanged,group)
  local e=R.edit
  if not e or not frame then return end
+ if frame.layoutSpec~=R.char.layoutSpec then
+  frame.layoutSpec=R.char.layoutSpec
+  e.review=nil
+  cancelMove()
+  if frame.plan then
+   frame.plan=nil frame.apply:SetEnabled(false) frame.apply:SetAlpha(.43)
+   frame.details:SetText("") frame.result:SetText("Spec changed. Preview again before applying bindings.")
+  end
+ end
+ frame.spec:SetText(R.specLabel() or "")
+ refreshForms()
+ if not R.formName[e.form] then e.form="Base" end
  if (bookChanged and e.group=="Spells") or (group and e.group==group) then
   local selected=e.list[e.row]
   e.list=library(e.group,R.displayBook)
@@ -884,6 +920,7 @@ function R.refreshEditor(bookChanged,group)
  frame.pointer:SetEnabled(ms~=nil)
  selectTab(frame.pointer,mode=="On")
  frame.showMinimap:SetChecked(o.showMinimap~=false)
+ frame.clearEnemyLB:SetChecked(o.clearEnemyLB==true)
  frame.autoSellJunk:SetChecked(o.autoSellJunk==true)
  frame.autoRepair:SetChecked(o.autoRepair==true)
  local count=petCount(o.petAttack)

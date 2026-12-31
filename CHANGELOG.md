@@ -1,3 +1,24 @@
+# RuneGrip 1.0.8
+
+**RuneGrip 1.0.8 for WoW Forever adds separate controller layouts for dual spec.** Your current bindings carry over.
+
+### Dual spec
+
+- Activate Secondary in the Talents window and RuneGrip copies your current layout once. Change the buttons you need, then switch back to Primary to get your original bars. Previewing a talent tab leaves your bars alone.
+- Each spec remembers its own buttons, modifier layers, form and stance overrides, empty slots and import backup. Both specs share your HUD settings, controller options and named profiles.
+- The editor and `/rg status` show the active spec. If you switch specs while previewing an import, preview it again before applying.
+- Fixed cases where bumper shortcuts stopped working after a switch or a newly learned spell appeared in an empty slot. Bank, quest and NPC conversation prompts keep their controller buttons after switching.
+
+### Optional LB targeting
+
+Turn on **LB clears enemy first** in `/rg options` to clear an enemy with one tap, even with a friendly nearby. Tap again to target a friendly. This starts off and only applies when LB alone is bound to **Next friendly**. Held shortcuts and custom LB actions keep their usual behaviour.
+
+### Healing and combat controls
+
+- All four Forever ranks of **Penance** now heal the ally selected by the raid cursor when you bind the spell directly with **Aim Auto**. Turn the cursor off to use your current target, including an enemy.
+- If combat starts while you're typing in Blizzard chat, RuneGrip restores your combat buttons and leaves the message intact.
+- If full bags interrupt auto-loot and the loot window alone has controller focus, entering combat now restores your combat buttons. The loot window may stay open. You can finish looting after the fight.
+
 # RuneGrip 1.0.3
 
 **RuneGrip 1.0.3 for WoW Forever improves raid cursor navigation and keeps linked macros up to date.** Your existing layouts carry over.

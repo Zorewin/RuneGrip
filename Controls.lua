@@ -19,6 +19,8 @@ local menu={character="CharacterMicroButton",profession="ProfessionMicroButton",
  map="WorldMapMicroButton",bags="MainMenuBarBackpackButton",quests="QuestLogMicroButton",
  mounts="CollectionsMicroButton",social="SocialsMicroButton"}
 local standard={jump=4,back=3,interact=1,inspect=2}
+-- A D prefix carries a native command through the same encoding as spells.
+local directCodes={run="DTOGGLEAUTORUN",openchat="DOPENCHAT",ping="DTOGGLEPINGSYSTEM"}
 local commands={enemy="/targetenemy",friend="/targetfriend",self="/target player",clear="/cleartarget",
  focus="/focus",last="/targetlasttarget",trade="/trade"}
 local groups={Base="topBar",LT="leftBar",RT="rightBar",["LT+RT"]="bottomBar",Pair="shortcutsBar"}
@@ -100,7 +102,7 @@ function R.encode(a,withPet)
  end
  if a.kind=="pet" then return R.isPetSlot(id) and "p"..id or "-" end
  if R.petCommands[id] then return "p/"..id end
- if id=="ping" then return "Ping" end
+ if directCodes[id] then return directCodes[id] end
  if id=="fish" then return "M"..R.fishingMacro() end
  if id=="mini" then
   -- Prepare the normal Map binding as fallback. Never toggle Blizzard
@@ -110,8 +112,6 @@ function R.encode(a,withPet)
   id="map"
  end
  if id=="editor" or id=="look" or id=="channel" or id=="near" or id=="sheathe" then return "U"..id end
- if id=="run" then return "Run" end
- if id=="openchat" then return "OpenChat" end
  if id=="raid" then return "Toggle" end
  if id=="context" then return "Context" end
  if id=="health" or id=="mana" then return "M"..R.sequence(R.orders[id]) end
@@ -194,8 +194,9 @@ for i=1,self:GetAttribute("dynamicN") do
  local act=self:GetAttribute(form..":"..layer..":"..k)
  local arrow=active and self:GetAttribute("arrow"..layer..k) and act~="Toggle"
  local special=(k=="Start" or k=="Select")
+ local binding
  if pad and not self:GetAttribute("blocked"..k) and act and not arrow then
-  local binding=act=="Run" and "TOGGLEAUTORUN" or act=="OpenChat" and "OPENCHAT" or act=="Ping" and "TOGGLEPINGSYSTEM"
+  binding=act:sub(1,1)=="D" and act:sub(2) or nil
   if binding or special then
    for p=1,self:GetAttribute("mods"..k) do
     local key=self:GetAttribute("prefix"..p)..pad
@@ -204,6 +205,8 @@ for i=1,self:GetAttribute("dynamicN") do
    end
   end
  end
+ -- Record the requested command independently of the underlying click.
+ self:SetAttribute("command"..k,binding)
 end
 ]=]
 -- Store the choice on the secure hub so a centred stick, the D-pad and A
@@ -244,6 +247,29 @@ local axis=[=[
 self:GetFrameRef("hub"):RunAttribute("aim",button,down)
 return false
 ]=]
+-- Shared by delivered presses, a quick chord before the modifier event,
+-- and resuming gameplay after a window consumed a release. A sample is
+-- for this press only and must never change the displayed layer.
+local chooseLayer=[=[
+local sample=...
+local lb,rb,lt,rt
+if sample then
+ local state=GetGamePadState()
+ local buttons=state and state.buttons
+ if not buttons then return "Base" end
+ lb=buttons[self:GetAttribute("lbIndex") or 0]
+ rb=buttons[self:GetAttribute("rbIndex") or 0]
+ lt=buttons[self:GetAttribute("ltIndex") or 0]
+ rt=buttons[self:GetAttribute("rtIndex") or 0]
+else
+ lb,rb=self:GetAttribute("heldLB"),self:GetAttribute("heldRB")
+ lt,rt=self:GetAttribute("heldLT"),self:GetAttribute("heldRT")
+end
+local layer=lb and rb and "Pair" or lb and "LB" or rb and "RB"
+ or lt and rt and "LT+RT" or lt and "LT" or rt and "RT" or "Base"
+if not sample then self:SetAttribute("layer",layer) end
+return layer
+]=]
 -- Only a hardware press may execute an action. This snippet is compiled by WoW's
 -- secure handler. It reads a preconfigured table, never the insecure visual icons.
 local click=[=[
@@ -260,8 +286,6 @@ if not h:GetAttribute("enabled") or h:GetAttribute("state-pass")=="yes" then ret
 if (h:GetAttribute("panel") or h:GetAttribute("edit")) and h:GetAttribute("state-combat")~="yes" then return end
 local bumper=k=="LB" or k=="RB"
 local trigger=k=="LT" or k=="RT"
-local ps=GetGamePadState()
-local buttons=ps and ps.buttons
 local layer=h:GetAttribute("layer") or "Base"
 if self:GetAttribute("rear") and down==false then
  self:SetAttribute("rear",nil)
@@ -325,12 +349,7 @@ if bumper or trigger then
    if not t or not GetTime or GetTime()-t<h:GetAttribute("holdDelay") then tap=h:GetAttribute("tap"..k) or "Base" end
   end
  end
- local l=h:GetAttribute("heldLB")
- local r=h:GetAttribute("heldRB")
- local lt=h:GetAttribute("heldLT")
- local rt=h:GetAttribute("heldRT")
- layer=(l and r and "Pair") or (l and "LB") or (r and "RB") or (lt and rt and "LT+RT") or (lt and "LT") or (rt and "RT") or "Base"
- h:SetAttribute("layer",layer)
+ layer=h:RunAttribute("chooseLayer")
  -- All modifier variants are already bound while a wheel is up.
  if not wheel then
   h:RunAttribute("change")
@@ -345,12 +364,8 @@ else
  if h:GetAttribute("heldRB") then h:SetAttribute("usedRB",true) end
  -- While selecting allies, trust only delivered modifier events. A raw
  -- sample can still report a released trigger or a partial squeeze.
- if buttons and layer=="Base" and not h:GetAttribute("cursor") then
-  local lb=buttons[h:GetAttribute("lbIndex") or 0]
-  local rb=buttons[h:GetAttribute("rbIndex") or 0]
-  local lt=buttons[h:GetAttribute("ltIndex") or 0]
-  local rt=buttons[h:GetAttribute("rtIndex") or 0]
-  layer=lb and rb and "Pair" or lb and "LB" or rb and "RB" or lt and rt and "LT+RT" or lt and "LT" or rt and "RT" or "Base"
+ if layer=="Base" and not h:GetAttribute("cursor") then
+  layer=h:RunAttribute("chooseLayer",true)
  end
 end
 local path=form..":"..layer..":"..k
@@ -405,7 +420,10 @@ if action=="Toggle" then
  h:CallMethod("RaidView",true)
  return
 end
-if action=="Context" then
+if action=="FriendOrClear" then
+ -- Decide once on this tap. Clearing must never fall through to a friendly unit.
+ action=SecureCmdOptionParse("[@target,harm] y; n")=="y" and "M/cleartarget" or "M/targetfriend"
+elseif action=="Context" then
  local state=SecureCmdOptionParse("[@softinteract,exists,dead] corpse; [nocombat,@softinteract,exists,noharm] talk; [nocombat] world; [harm,nodead][@softenemy,harm,nodead][@softinteract,exists][help,noplayer,nodead] enemy; try")
  local interact=h:GetAttribute("interact") or ""
  local use=state=="corpse" or state=="talk" or (state=="world" and h:GetAttribute("nearObject"))
@@ -496,7 +514,7 @@ elseif kind=="N" then
  end
 end
 ]=]
-R.secure={click=click,rebind=rebind,change=change,aim=aim,axis=axis}
+R.secure={click=click,rebind=rebind,change=change,aim=aim,axis=axis,chooseLayer=chooseLayer}
 
 local prefixes={"","SHIFT-","CTRL-","ALT-","CTRL-SHIFT-","ALT-SHIFT-","ALT-CTRL-","ALT-CTRL-SHIFT-"}
 -- Clear everything only on mode changes (editor, pause, disconnect).
@@ -529,12 +547,7 @@ local function syncHeld(h)
    changed=true
   end
  end
- if changed then
-  local lb,rb=h:GetAttribute("heldLB"),h:GetAttribute("heldRB")
-  local lt,rt=h:GetAttribute("heldLT"),h:GetAttribute("heldRT")
-  h:SetAttribute("layer",lb and rb and "Pair" or lb and "LB" or rb and "RB"
-   or lt and rt and "LT+RT" or lt and "LT" or rt and "RT" or "Base")
- end
+ if changed then SecureHandlerExecute(h,[[self:RunAttribute("chooseLayer")]]) end
  return changed
 end
 local checking
@@ -552,9 +565,15 @@ end
 function R.physicalFor(key)
  return R.physical[key] or R.db.opts.grips[key]
 end
-function R.gameKeys()
+-- Some native windows clear their footer before the replacement is ready.
+-- While Blizzard retains focus, keep the same face and D-pad reservations
+-- as its input catcher. Stacked bindings still own their specific keys.
+local function gameKeys(owner)
  local m=GamepadSharedUtility and GamepadSharedUtility.InputBindingManager
  local keys={}
+ if owner=="window" then
+  for k in pairs(order) do keys[R.physical[k]]=true end
+ end
  for _,set in ipairs(m and m.bindingSetStack or {}) do
   if not set.treatBindsAsCore and set.name~="Core" then
    for key,binding in pairs(set.bindings or {}) do
@@ -564,11 +583,12 @@ function R.gameKeys()
  end
  return keys
 end
--- Forever's spellbook and talents share a window. Its gamepad footer
--- can own A/B even when the binding stack contains only core bindings.
+-- A conversation can lead directly to a bank or quest. Their gamepad
+-- footers can own A/B even while the stack has only core bindings.
 -- Observe visibility without opening, closing or focusing Blizzard panels.
 local panels={"PlayerSpellsFrame","TalentFrame","PlayerTalentFrame","ClassTalentFrame",
- "ClassTalentsFrame","TalentsFrame","SpellBookFrame","GamepadRadial"}
+ "ClassTalentsFrame","TalentsFrame","SpellBookFrame","GamepadRadial",
+ "GossipFrame","BankFrame","QuestFrame"}
 local closing
 function R.panelOwner()
  for i=1,#panels do
@@ -585,15 +605,119 @@ function R.panelOwner()
   if GetTime()<closing then return "closing" end
  else closing=nil end
 end
+-- Panels yield the whole controller. Other windows share it per button.
+-- This lookup avoids allocating a binding table on each UI frame.
+function R.inputOwner()
+ if R.panelOwner() then return "panel" end
+ local m=GamepadMode and GamepadMode.FrameControlsManager
+ if m and m.isUIFocused then return "window" end
+ return "gameplay"
+end
+-- Only chat and failed auto-loot lend their keys back on combat entry.
+-- Keep the snapshot through a close until the queued rebind actually runs.
+local lootKeys={"A","B","X","Y","Left","Right","Up","Down","LT","RT"}
+local chatKeys=R.copy(lootKeys)
+chatKeys[#chatKeys+1]="LB" -- docked chat tabs
+chatKeys[#chatKeys+1]="RB"
+local function combatSource()
+ local m=GamepadMode and GamepadMode.FrameControlsManager
+ local frames=m and m.shownFrames
+ local f=m and m.focusedFrame
+ if frames and #frames>1 then return end
+ if f and f==LootFrame then
+  if R.lootState=="full" and m.isUIFocused and frames and frames[1]==f and f:IsVisible() then
+   return f,lootKeys
+  end
+  return
+ end
+ -- The binding stack can update before FrameControlsManager has focus.
+ -- Match a real Blizzard chat box, never a search box or a text prompt.
+ if not f then
+  local box=R.safe(GetCurrentKeyBoardFocus) or R.safe(ChatFrameUtil and ChatFrameUtil.GetActiveWindow)
+  local name=box and R.safe(box.GetName,box)
+  local parent=name and name:match("^(ChatFrame%d+)EditBox$")
+  f=parent and rawget(_G,parent)
+  if not f or f.editBox~=box then return end
+ end
+ if frames and frames[1] and frames[1]~=f then return end
+ local name=R.safe(f.GetName,f)
+ if name and name:match("^ChatFrame%d+$") and rawget(_G,name)==f then return f,chatKeys end
+end
+function R.markCombatKeys()
+ if R.locked() then return end
+ local h=R.hub
+ local n=0
+ local frame,keys=combatSource()
+ if keys and not R.edit and h:GetAttribute("enabled") then
+  for _,k in ipairs(keys) do
+   if h:GetAttribute("blocked"..k) then
+    n=n+1 h:SetAttribute("combatKey"..n,k)
+   end
+  end
+ end
+ R.combatFrame=n>0 and frame or nil
+ h:SetAttribute("combatKeyCount",n>0 and n or nil)
+end
+-- Only the gamepad intro tracker pushes newly learned spells onto the
+-- hidden gamepad bars. Leave regular action bars and their contents alone.
+local introEvents={"SPELL_PUSHED_TO_ACTIONBAR","SPELL_PUSHED_TO_FLYOUT_ON_ACTIONBAR"}
+local mutedIntro,mutedEvents
+local function syncIntros(enabled)
+ local tracker=enabled and R.dual and GamepadIconIntroTracker or nil
+ if mutedIntro==tracker then return end
+ if mutedIntro then
+  for _,ev in ipairs(mutedEvents) do mutedIntro:RegisterEvent(ev) end
+  mutedIntro,mutedEvents=nil,nil
+ end
+ if not tracker or not tracker.IsEventRegistered then return end
+ mutedIntro,mutedEvents=tracker,{}
+ for _,ev in ipairs(introEvents) do
+  if tracker:IsEventRegistered(ev) then
+   tracker:UnregisterEvent(ev)
+   mutedEvents[#mutedEvents+1]=ev
+  end
+ end
+end
+-- Verify the command that actually won the secure layer/raid decision.
+-- A surviving click is not sufficient when the layer requests a direct bind.
+local function missing(h,key,modified)
+ local pad=R.physical[key]
+ local command=h:GetAttribute("command"..key)
+ for i=1,modified and #prefixes or 1 do
+  local actual=GetBindingAction(prefixes[i]..pad,true) or ""
+  if command then
+   if actual~=command then return true end
+  elseif not actual:find("RuneGripPress"..key,1,true) then return true end
+ end
+ return false
+end
+function R.bindingsLost(wide)
+ local h=R.hub
+ if not h:GetAttribute("enabled") or h:GetAttribute("state-pass")=="yes"
+  or h:GetAttribute("wheel") or R.boundOwner~="gameplay"
+  or R.inputOwner()~="gameplay" or not R.padOn() or next(gameKeys()) then return false end
+ -- Outside a switch only check A and controls with a native command on
+ -- some layer. That also catches a ping left behind after releasing RB.
+ if not wide and missing(h,"A") then return true end
+ local count=wide and #R.allKeys or h:GetAttribute("dynamicN")
+ for i=1,count do
+  local key=wide and R.allKeys[i] or h:GetAttribute("dynamic"..i)
+  if R.physical[key] and key~="Start" and key~="Select" and missing(h,key,wide) then return true end
+ end
+ return false
+end
 function R.bind(reset)
  if R.locked() then R.pending=true return end
  local h=R.hub
  local enabled=not R.char.paused and R.padOn()
+ syncIntros(enabled)
  R.keepCursor(enabled)
- local panel=enabled and R.panelOwner() and true or nil
+ local owner=enabled and R.inputOwner() or nil
+ local panel=owner=="panel" or nil
  local previous=h:GetAttribute("panel")
  if panel and previous and reset~=true then return end
- local blocked=panel and {} or R.gameKeys()
+ local blocked=panel and {} or gameKeys(owner)
+ R.boundOwner=owner
  h:SetAttribute("enabled",enabled)
  h:SetAttribute("panel",panel)
  if R.edit then R.editorPad(not panel) end
@@ -613,6 +737,7 @@ function R.bind(reset)
   h:SetAttribute("mods"..k,code and code:match("^PAD") and #prefixes or 1)
   h:SetAttribute("blocked"..k,code and blocked[code] or nil)
  end
+ if R.combatFrame or owner=="window" or next(blocked) then R.markCombatKeys() end
  SecureHandlerExecute(h,rebind)
 end
 function R.createHub()
@@ -626,6 +751,7 @@ function R.createHub()
   if GetTime()<=R.traceUntil then R.say("Requested "..detail) end
   R.traceUntil=nil
  end
+ h:SetAttribute("chooseLayer",chooseLayer)
  h:SetAttribute("aim",aim)
  h:SetAttribute("change",change)
  h:SetAttribute("rebind",rebind)
@@ -680,6 +806,10 @@ function R.createHub()
  ]]..rebind)
  h:SetAttribute("_onstate-combat",[[
   if newstate=="yes" then self:SetAttribute("edit",nil) end
+  -- At combat end, give chat or loot its keys until the live UI refreshes.
+  for i=1,self:GetAttribute("combatKeyCount") or 0 do
+   self:SetAttribute("blocked"..self:GetAttribute("combatKey"..i),newstate~="yes" and true or nil)
+  end
  ]]..rebind)
  resetLayer()
  RegisterStateDriver(h,"pass","[vehicleui][overridebar][possessbar] yes; no")
@@ -716,7 +846,7 @@ end
 -- Cache only spell targeting rules. The slot itself is read at press time so a
 -- Blizzard page or stance change cannot keep a stale button active.
 function R.readNative(id)
- if not GetActionInfo then return end
+ if R.dual or not GetActionInfo then return end
  if R.locked() then R.rescan=true return end
  local what,spell=R.safe(GetActionInfo,id)
  if what=="spell" and spell then
@@ -778,14 +908,13 @@ function R.refreshBagWheels()
  updateWheel("quest",quest)
  updateWheel("food",food)
 end
-function R.configure()
- local h=R.hub
- local driver=R.forms()
- R.classify()
- local pets=R.db.opts.petAttack
+local function prepareControls(h,pets)
  if pets and not petActive then R.rescan=true end
  petActive=pets~=nil
- if not R.scanned or R.rescan then
+ -- Native spell routing is only used by single-spec fallback slots.
+ if R.dual then
+  R.scanned,R.rescan=nil,nil
+ elseif not R.scanned or R.rescan then
   for i=1,1000 do R.readNative(i) end
   R.scanned=true R.rescan=nil
  end
@@ -800,27 +929,41 @@ function R.configure()
   h:SetAttribute(attr,i and i+1 or 0)
  end
  for kind,entries in pairs(R.wheels) do bindWheel(kind,entries) end
+ for _,key in ipairs(R.keys) do
+  for _,layer in ipairs(R.layers) do
+   h:SetAttribute("arrow"..layer..key,R.arrow(key,layer) or nil)
+  end
+ end
+end
+function R.configure(bookOnly)
+ local h=R.hub
+ local driver=R.forms()
+ R.classify()
+ local pets=R.db.opts.petAttack
+ if not bookOnly then prepareControls(h,pets) end
  local dynamic=0
  for _,key in ipairs(R.keys) do
   local direct=key=="Start" or key=="Select"
   local withPet=isFace[key] and pets and pets[key]==true
   if isFace[key] then h:SetAttribute("petKey"..key,withPet) end
-  for _,form in ipairs(R.formList) do
-   for _,layer in ipairs(R.layers) do
+  for _,layer in ipairs(R.layers) do
+   local clearFirst=key=="LB" and layer=="Base" and R.db.opts.clearEnemyLB==true
+   for _,form in ipairs(R.formList) do
     -- Inherited spells take the same secure casting path as form overrides.
     local act=R.lookup(form,layer,key)
     local code,extra=R.encode(act,withPet)
-    code=code or R.nativeKeys[layer..key]
-    if withPet then h:SetAttribute("petCast:"..form..":"..layer..":"..key,extra) end
+    if clearFirst and act and act.kind=="game" and act.id=="friend" then code="FriendOrClear" end
+    if not code and not R.dual then code=R.nativeKeys[layer..key] end
+    local path=form..":"..layer..":"..key
+    if withPet then h:SetAttribute("petCast:"..path,extra) end
     -- Bumpers own the hold layers, so only a completed tap can ping here.
-    if code=="Ping" and (key=="LB" or key=="RB") then code="M/ping" end
-    if code=="Run" or code=="OpenChat" or code=="Ping" then direct=true end
-    h:SetAttribute(form..":"..layer..":"..key,code)
-    h:SetAttribute("arrow"..layer..key,R.arrow(key,layer) or nil)
+    if code==directCodes.ping and (key=="LB" or key=="RB") then code="M/ping" end
+    if code and code:sub(1,1)=="D" then direct=true end
+    if not bookOnly or h:GetAttribute(path)~=code then h:SetAttribute(path,code) end
    end
-
   end
-  if direct then dynamic=dynamic+1 h:SetAttribute("dynamic"..dynamic,key) end
+  if direct then dynamic=dynamic+1 h:SetAttribute("dynamic"..dynamic,key)
+  else h:SetAttribute("command"..key,nil) end
  end
  h:SetAttribute("dynamicN",dynamic)
  if driver~=R.lastDriver then
